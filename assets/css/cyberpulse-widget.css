@@ -1,0 +1,225 @@
+/* ------------------------------------------------------------------
+   CyberPulse dashboard widget — ALWAYS LIGHT THEME
+   ------------------------------------------------------------------ */
+
+#cybersec_dashboard_widget .inside {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+}
+
+#cybersec_dashboard_widget.postbox {
+    overflow: hidden !important;
+    border-radius: 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+}
+
+#cybersec_dashboard_widget h2 {
+    justify-content: flex-start !important;
+    background: #ffffff !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+}
+
+#cybersec_dashboard_widget h2 span {
+    display: inline-flex !important;
+    align-items: center !important;
+    color: #0f172a !important;
+}
+
+.cs-dash-wrap {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    margin: 0 !important;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+/* Stats row */
+.cs-dash-stats {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 0 !important;
+    background: #ffffff !important;
+}
+
+.cs-dash-stat {
+    padding: 14px 10px !important;
+    text-align: center !important;
+    border-right: 1px solid #e2e8f0 !important;
+}
+
+.cs-dash-stat:last-child {
+    border-right: none !important;
+}
+
+.cs-dash-stat-num {
+    font-size: 1.4rem !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+}
+
+.cs-dash-stat-label {
+    font-size: 0.55rem !important;
+    color: #64748b !important;
+    margin-top: 4px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    font-weight: 600 !important;
+}
+
+/* Sections */
+.cs-dash-section {
+    padding: 14px 18px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    background: #ffffff !important;
+}
+
+.cs-dash-section:last-of-type {
+    border-bottom: none !important;
+}
+
+.cs-dash-section h4 {
+    margin: 0 0 10px 0 !important;
+    font-size: 0.62rem !important;
+    color: #00a040 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    font-weight: 700 !important;
+}
+
+/* Security score row */
+.cs-dash-score-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin-bottom: 10px !important;
+}
+
+.cs-dash-score-letter {
+    font-size: 2rem !important;
+    font-weight: 900 !important;
+    color: #00a040 !important;
+    line-height: 1 !important;
+}
+
+.cs-dash-score-info {
+    font-size: 0.58rem !important;
+    color: #64748b !important;
+}
+
+.cs-dash-score-info strong {
+    color: #0f172a !important;
+    font-size: 0.7rem !important;
+}
+
+/* Lists */
+.cs-dash-list {
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+
+.cs-dash-list li {
+    font-size: 0.65rem !important;
+    padding: 5px 0 !important;
+    color: #334155 !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+}
+
+.cs-dash-list li:last-child {
+    border-bottom: none !important;
+}
+
+.cs-dash-list code {
+    background: rgba(0, 160, 64, 0.08) !important;
+    padding: 2px 6px !important;
+    border-radius: 3px !important;
+    font-size: 0.6rem !important;
+    color: #00a040 !important;
+    font-weight: 500 !important;
+}
+
+.cs-dash-badge {
+    background: rgba(225, 29, 72, 0.08) !important;
+    color: #e11d48 !important;
+    padding: 2px 7px !important;
+    border-radius: 3px !important;
+    font-size: 0.58rem !important;
+    font-weight: 700 !important;
+}
+
+.cs-dash-issue {
+    font-size: 0.58rem !important;
+    color: #e11d48 !important;
+    padding: 2px 0 !important;
+    padding-left: 12px !important;
+    text-indent: -12px !important;
+}
+
+.cs-dash-ok {
+    font-size: 0.6rem !important;
+    color: #00a040 !important;
+    font-weight: 600 !important;
+}
+
+/* Footer */
+.cs-dash-footer {
+    padding: 12px 18px !important;
+    text-align: center !important;
+    background: #f8fafc !important;
+    border-top: 2px solid #e2e8f0 !important;
+    border-radius: 0 0 8px 8px !important;
+}
+
+.cs-dash-footer a {
+    font-size: 0.6rem !important;
+    color: #00a040 !important;
+    text-decoration: none !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+}
+
+.cs-dash-footer a:hover {
+    color: #008235 !important;
+}
+
+#cybersec_dashboard_widget h2,
+#cybersec_dashboard_widget h2.hndle,
+#cybersec_dashboard_widget .postbox-header h2 {
+    border: none !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+}
+
+#cybersec_dashboard_widget .postbox-header {
+    border-bottom: 1px solid #cbd5e1 !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+
+#cybersec_dashboard_widget .inside {
+    border-top: none !important;
+    box-shadow: none !important;
+}
+
+#cybersec_dashboard_widget .cs-dash-wrap,
+#cybersec_dashboard_widget .cs-dash-stats {
+    border-top: none !important;
+    box-shadow: none !important;
+}
+
+#cybersec_dashboard_widget .postbox-header::before,
+#cybersec_dashboard_widget .postbox-header::after,
+#cybersec_dashboard_widget .inside::before,
+#cybersec_dashboard_widget .inside::after {
+    display: none !important;
+    content: none !important;
+}
