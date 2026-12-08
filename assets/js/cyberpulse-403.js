@@ -31,6 +31,9 @@
             "es": { title: "Acceso denegado", desc: "Su solicitud fue bloqueada por el sistema de seguridad del servidor.", btn: "Actualizar página" },
             "it": { title: "Accesso negato", desc: "La tua richiesta è stata bloccata dal sistema di sicurezza del server.", btn: "Aggiorna pagina" },
             "pt": { title: "Acesso negado", desc: "Sua solicitação foi bloqueada pelo sistema de segurança do servidor.", btn: "Atualizar página" },
+            "tr": { title: "Erişim Reddedildi", desc: "İsteğiniz sunucu güvenlik sistemi tarafından engellendi.", btn: "Sayfayı Yenile" },
+            "nl": { title: "Toegang geweigerd", desc: "Uw verzoek is geblokkeerd door het beveiligingssysteem van de server.", btn: "Pagina vernieuwen" },
+            "pl": { title: "Odmowa dostępu", desc: "Twoje żądanie zostało zablokowane przez system bezpieczeństwa serwera.", btn: "Odśwież stronę" },
             "zh": { title: "拒绝访问", desc: "您的请求已被服务器安全系统拦截。", btn: "刷新页面" },
             "ja": { title: "アクセス拒否", desc: "リクエストはサーバーのセキュリティシステムによってブロックされました。", btn: "ページを更新" },
             "ko": { title: "액세스 거부됨", desc: "귀하의 요청이 서버 보안 시스템에 의해 차단되었습니다.", btn: "페이지 새로고침" }

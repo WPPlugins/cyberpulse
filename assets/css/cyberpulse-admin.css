@@ -785,8 +785,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {filter: invert(1);
 .sw-footer-brand a:hover {color: var(--sw-accent-hover); text-shadow: 0 0 10px rgba(0, 224, 72, 0.4);}
 /* ------------------------------------------------------------------
    Misc
-   ------------------------------------------------------------------ */.sw-sort-arrow {font-size: 12px; opacity: 0.5;}
-.sw-page-counter {transition: all 0.3s ease;}
+   ------------------------------------------------------------------ */.sw-page-counter {transition: all 0.3s ease;}
 .sw-highlight {background: rgba(0, 224, 72, 0.2); padding: 1px 2px; border-radius: 2px; color: var(--sw-accent);}
 .sw-btn-loading {opacity: 0.5; pointer-events: none; border-color: var(--sw-accent) !important; color: var(--sw-accent) !important;}
 .cp-close-red:hover {background: var(--sw-danger-light) !important;
@@ -1303,11 +1302,61 @@ body:not(.sw-light-mode) .cybersec-card > div[style*="border-top:2px solid"] {ba
     margin-top: 12px;
     align-items: stretch;}
 .sw-settings-grid.sw-settings-grid--auto-fill {display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    /* SIX tracks, not three, so the last row can be split into two equal halves.
+     *
+     * With three tracks a row of two cards either leaves a hole or gives one card
+     * 1.5x the width of the other — both read as a mistake. Six tracks let every
+     * normal card span two (= one visual third) and the two trailing cards span
+     * three (= one visual half each), so the last row is symmetrical and full. */
+    grid-template-columns: repeat(6, 1fr);
     gap: 10px;
     align-items: stretch;
     margin-top: 12px;}
+.sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card {grid-column: span 2;}
 .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:last-child:nth-child(3n + 1) {grid-column: 1 / -1;}
+
+/* A row ending with TWO cards: split it in half instead of leaving a hole.
+ *
+ * Section 6.4 holds 11 cards — three full rows plus a final row of two. With 11
+ * cards the trailing pair is at positions 10 and 11, which are 3n+1 and 3n+2
+ * respectively (n=3). Both must be named: getting the arithmetic wrong here is
+ * easy, and the symptom is one card silently keeping its narrow width.
+ *
+ * Each takes three of the six tracks, so the two are equal and the row is full. */
+.sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:nth-last-child(2):nth-child(3n + 1) {
+    grid-column: 1 / span 3;
+}
+
+.sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:last-child:nth-child(3n + 2) {
+    grid-column: 4 / span 3;
+}
+
+@media (max-width: 1100px) {
+    /* Two visual columns: each card is half the row. */
+    .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card {grid-column: span 3;}
+
+    .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:nth-last-child(2):nth-child(3n + 1) {
+        grid-column: 1 / span 3;
+    }
+
+    .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:last-child:nth-child(3n + 2) {
+        grid-column: 4 / span 3;
+    }
+
+    .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:last-child:nth-child(2n + 1) {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 700px) {
+    /* One column: every card fills the row. */
+    .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card,
+    .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:nth-last-child(2):nth-child(3n + 1),
+    .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:last-child:nth-child(3n + 2),
+    .sw-settings-grid.sw-settings-grid--auto-fill > .sw-settings-card:last-child:nth-child(3n + 1) {
+        grid-column: 1 / -1;
+    }
+}
 .sw-settings-grid--general {display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 10px;
@@ -1466,30 +1515,6 @@ body:not(.sw-light-mode) .cybersec-card > div[style*="border-top:2px solid"] {ba
 .cp-pulse-card:hover,
 .cp-pulse-card:focus-visible {z-index: 1000;}
 
-/* Toasts: colours follow the theme instead of the inline dark palette set by
-   admin.js. !important is required because the JS still writes inline values. */
-.cp-toast {
-    pointer-events: auto;
-    padding: 10px 16px;
-    border-radius: 6px;
-    font-size: 13px;
-    line-height: 1.4;
-    max-width: 360px;
-    box-shadow: 0 6px 18px rgba(0,0,0,.35);
-    border: 1px solid var(--sw-border) !important;
-    background: var(--sw-card-bg) !important;
-    color: var(--sw-text) !important;
-}
-.cp-toast--error {
-    border-color: var(--sw-danger-border) !important;
-    background: var(--sw-danger-light) !important;
-    color: var(--sw-danger) !important;
-}
-.cp-toast--success {
-    border-color: var(--sw-success-border, var(--sw-accent-border)) !important;
-    background: var(--sw-success-light, var(--sw-accent-light)) !important;
-    color: var(--sw-success, var(--sw-accent)) !important;
-}
 .cp-fs-details--info {border-left: none;}
 .cybersec-logo-footer {display: inline-block; vertical-align: middle;}
 
@@ -1936,3 +1961,324 @@ body.sw-light-mode #wpbody-content {background: transparent !important;}
     word-break: normal;
 }
 .cp-prot-badge { padding: 3px 8px; }
+/* ====================================================================
+   SAVE BUTTON FEEDBACK — matched to the PRO build
+   --------------------------------------------------------------------
+   Every rule below requires its own state class. A rule that matched in the idle
+   state would paint the spinner permanently, and because the spinner is an
+   animated pseudo-element the whole button would then look like it is rotating.
+
+   The button is never given the `disabled` attribute: WordPress styles
+   `.button-primary:disabled` grey with `!important`, so the in-flight state would
+   turn grey and no plugin rule could win. `aria-disabled` blocks the action and
+   leaves the button paintable.
+   ==================================================================== */
+
+/*
+ * `.wp-core-ui .button` sets `display: inline-block` with two classes of
+ * specificity, so a single-attribute selector loses and the gap applies to a
+ * block box — which does nothing. The extra attribute raises specificity enough
+ * to win without !important.
+ *
+ * Every rule below is prefixed with `.cybersec-wrap` on purpose. WordPress ships
+ *
+ *     .wp-core-ui .button[aria-disabled="true"] { color: rgb(138,138,138) !important }
+ *
+ * which has specificity 0,3,0. An unprefixed `button[name="…"][aria-disabled]`
+ * is only 0,2,1, so WordPress won the !important tie and the in-flight label
+ * was painted grey regardless of the colours set here. `.cybersec-wrap` adds a
+ * class (0,3,1) and the pressed button finally keeps its dark ink.
+ */
+.cybersec-wrap button.button[name="cybersec_save_settings"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    position: relative;
+}
+
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-busy,
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-saved,
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-failed {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    position: relative;
+}
+
+/* Busy: the same accent button, plus a spinner and a slight dim.
+ *
+ * The colours are the ones the button has at rest. Only the label colour is forced
+ * here, because WordPress overrides it grey through
+ * `.wp-core-ui .button[aria-disabled="true"]` — that override, not the button's
+ * design, is what has to be beaten. */
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-busy {
+    background: var(--sw-accent) !important;
+    border-color: var(--sw-accent) !important;
+    color: #06120a !important;
+    opacity: .78 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    cursor: progress;
+    transition: none !important;
+}
+
+/* The inline spinner for the native Save buttons.
+ *
+ * It is a pseudo-element, so the icon and the label stay untouched while the
+ * request is in flight. Drawn in currentColor, which is the dark ink set above,
+ * so it stays visible on the accent green. */
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-busy::before {
+    content: '';
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: cp-save-spin .7s linear infinite;
+}
+
+@keyframes cp-save-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Saved: green with dark ink. White on this accent green fails contrast. */
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-saved {
+    background: var(--sw-success) !important;
+    border-color: var(--sw-success) !important;
+    color: #06120a !important;
+}
+
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-failed {
+    background: var(--sw-danger) !important;
+    border-color: var(--sw-danger) !important;
+    color: #ffffff !important;
+}
+
+/* aria-disabled replaces the disabled attribute (which WordPress paints grey).
+ *
+ * WordPress's own rule for this attribute is
+ *     .wp-core-ui .button[aria-disabled="true"] { color: rgb(138,138,138) !important }
+ * which is what kept the label grey even after the busy colours were applied.
+ * These selectors carry `.cybersec-wrap` + two attributes so they outrank it. */
+.cybersec-wrap button[name="cybersec_save_settings"][aria-disabled="true"],
+.cybersec-wrap button[name="cybersec_save_settings"][aria-disabled="true"].cp-save-busy {
+    color: #06120a !important;
+    cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cybersec-wrap button[name="cybersec_save_settings"].cp-save-busy::before {
+        animation: none;
+    }
+}
+
+/* ====================================================================
+   UNSAVED-CHANGES BAR — matched to the PRO build
+   --------------------------------------------------------------------
+   PRO slides the bar up from below the viewport (transform only) over 220ms,
+   which reads as the bar arriving rather than fading in place. FREE animated
+   opacity, which looked like a tooltip appearing rather than an action bar.
+   ==================================================================== */
+
+.cp-unsaved-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 140%);
+    z-index: 9998;
+
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    padding: 12px 18px;
+    border: 2px solid var(--sw-accent);
+    border-radius: var(--sw-radius-lg, 8px);
+    background: var(--sw-card-bg);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .45);
+
+    transition: transform .22s ease, border-color .2s ease;
+}
+
+.cp-unsaved-bar.is-visible {
+    transform: translate(-50%, 0);
+}
+
+.cp-unsaved-bar__text {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sw-text-bright);
+    white-space: nowrap;
+}
+
+.cp-unsaved-bar__actions {
+    display: flex;
+    gap: 8px;
+}
+
+.cp-unsaved-bar__save,
+.cp-unsaved-bar__discard {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: var(--sw-radius);
+    cursor: pointer;
+    transition: background-color .12s ease, color .12s ease, border-color .12s ease;
+}
+
+.cp-unsaved-bar__save {
+    border: 2px solid var(--sw-accent);
+    background: var(--sw-accent);
+    color: #06120a;
+}
+
+/* The bar's button is the one that spins, as in PRO.
+ *
+ * Its spinner is absolutely positioned and needs reserved left padding, otherwise
+ * the label slides underneath it while the request runs. */
+.cp-unsaved-bar__actions .cp-unsaved-bar__save.cp-save-busy {
+    position: relative;
+    padding-left: 30px;
+    cursor: progress;
+    transition: none;
+}
+
+.cp-unsaved-bar__actions .cp-unsaved-bar__save.cp-save-busy::before {
+    content: '';
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    margin-top: -5.5px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: cp-save-spin .7s linear infinite;
+}
+
+.cp-unsaved-bar__actions .cp-unsaved-bar__save.cp-save-saved {
+    background: var(--sw-success);
+    border-color: var(--sw-success);
+    color: #06120a;
+}
+
+.cp-unsaved-bar__actions .cp-unsaved-bar__save.cp-save-failed {
+    background: var(--sw-danger);
+    border-color: var(--sw-danger);
+    color: #ffffff;
+}
+
+.cp-unsaved-bar__actions .cp-unsaved-bar__save[aria-disabled="true"] {
+    color: #06120a !important;
+    cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cp-unsaved-bar__actions .cp-unsaved-bar__save.cp-save-busy::before {
+        animation: none;
+    }
+}
+.cp-unsaved-bar__save:hover {
+    filter: brightness(1.08);
+}
+
+.cp-unsaved-bar__discard {
+    border: 2px solid var(--sw-border);
+    background: transparent;
+    color: var(--sw-text-secondary);
+}
+
+.cp-unsaved-bar__discard:hover {
+    color: var(--sw-text);
+    border-color: var(--sw-text-secondary);
+}
+
+@media (max-width: 700px) {
+    .cp-unsaved-bar {
+        left: 12px;
+        right: 12px;
+        transform: translateY(140%);
+        justify-content: space-between;
+    }
+
+    .cp-unsaved-bar.is-visible {
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cp-unsaved-bar { transition: none; }
+}
+
+/* ====================================================================
+   TOASTS
+   --------------------------------------------------------------------
+   Matches the PRO build: a small slide-in that settles, then fades before it is
+   removed. The host is styled by class, exactly as PRO does it.
+   ==================================================================== */
+
+.cp-toast-host {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 100000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 380px;
+    pointer-events: none;
+}
+
+/* The toast sits on a SOLID card background, not the translucent "--*-light"
+ * tokens: those are meant for tinted card headers, and over page content they read
+ * as a washed-out bubble. The coloured left border carries the state instead. */
+.cp-toast {
+    padding: 10px 14px;
+    border-radius: var(--sw-radius);
+    border: 1px solid var(--sw-border);
+    border-left: 4px solid var(--sw-info);
+    background: var(--sw-card-bg);
+    color: var(--sw-text);
+    font-size: 12px;
+    line-height: 1.5;
+    max-width: 380px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .45);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity .2s ease, transform .2s ease;
+}
+
+.cp-toast.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.cp-toast--success { border-left-color: var(--sw-success); }
+.cp-toast--error   { border-left-color: var(--sw-danger); }
+
+@media (prefers-reduced-motion: reduce) {
+    .cp-toast { transition: none; }
+}
+
+/* ====================================================================
+   COPYABLE IPS & VALUES
+   ==================================================================== */
+.cybersec-wrap code.js-copy-ip,
+.cybersec-wrap code.js-copy-text {
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cybersec-wrap code.js-copy-ip:hover,
+.cybersec-wrap code.js-copy-text:hover {
+    border-color: var(--sw-accent) !important;
+    background: var(--sw-accent-light) !important;
+    box-shadow: 0 0 8px var(--sw-accent-glow);
+}
+
+

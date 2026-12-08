@@ -114,7 +114,13 @@ function cybersec_get_security_score() {
     return $result;
 }
 
-function cybersec_get_score_grade($score) { if ($score >= 90) return array('grade' => 'A', 'color' => '#00e048'); if ($score >= 80) return array('grade' => 'B', 'color' => '#ffb800'); if ($score >= 70) return array('grade' => 'C', 'color' => '#ffb800'); if ($score >= 60) return array('grade' => 'D', 'color' => '#ff4040'); return array('grade' => 'F', 'color' => '#ff4040'); }
+function cybersec_get_score_grade($score) {
+    if ($score >= 90) return array('grade' => 'A', 'letter' => 'A', 'label' => cybersec_translate('Excellent'), 'color' => '#00e048');
+    if ($score >= 80) return array('grade' => 'B', 'letter' => 'B', 'label' => cybersec_translate('Good'), 'color' => '#ffb800');
+    if ($score >= 70) return array('grade' => 'C', 'letter' => 'C', 'label' => cybersec_translate('Good'), 'color' => '#ffb800');
+    if ($score >= 60) return array('grade' => 'D', 'letter' => 'D', 'label' => cybersec_translate('Average'), 'color' => '#ff4040');
+    return array('grade' => 'F', 'letter' => 'F', 'label' => cybersec_translate('Critical level short'), 'color' => '#ff4040');
+}
 
 /**
  * Core update state of this install: 'updated', 'outdated' or 'unknown'.

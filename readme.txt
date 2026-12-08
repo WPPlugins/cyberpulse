@@ -2,9 +2,9 @@
 Contributors: gataurus
 Tags: security, firewall, bot-protection, ip-blocking, brute-force
 Requires at least: 5.3
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.9.2.0
+Stable tag: 5.9.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,12 @@ Yes. PRO adds 2FA authentication, geo-blocking (195 countries), DDoS protection,
 6. ⚙️ Security settings with multiple bot detection options
 
 == Changelog ==
+
+= 5.9.2.1 =
+* 🔧 **Maintenance and interface polish.**
+* 🎨 **Empty logs** now use an icon for their subject instead of a generic bubble.
+* 🛡️ **Security headers** gain five switches (X-Content-Type-Options, Referrer-Policy, Permissions-Policy, HSTS, X-XSS-Protection) and an option to keep them in .htaccess after deactivation.
+* 💾 **Saving** no longer reloads the page, and an unsaved-changes bar offers Save or Discard.
 
 = 5.9.2.0 =
 * 🌍 **New languages:** Turkish, Dutch, and Polish added — bringing the total to 13 languages.
@@ -323,7 +329,6 @@ This plugin connects to external services to provide specific functionality.
 * Purpose: Detects the server's public IP address when it cannot be resolved from `SERVER_ADDR` or DNS
 * Data sent: the caller's IP address (the service returns nothing else, and it must see the address to answer). No site URL and no page data: an explicit `User-Agent` of `CyberPulse Security/<version>` is sent instead of WordPress's default, which would carry the site address
 * When: only when neither `SERVER_ADDR` nor DNS yields a usable public address, and at most once per 24 hours (result cached for a day). If the lookup fails, it is retried after one hour
-
 
 **☁️ Cloudflare IP Ranges**
 * Service: cloudflare.com (public IP list: https://www.cloudflare.com/ips-v4/ and /ips-v6/)

@@ -93,6 +93,7 @@ delete_option('cybersec_log_dir_slug');
 delete_option('cybersec_log_dir_lock');
 delete_option('cybersec_tb_bridge_present');
 delete_option('cybersec_tb_present');
+delete_option('cybersec_tb_context');
 delete_option('cybersec_tb_schema');
 delete_option('cybersec_tb_schema_failed');
 delete_option('cybersec_tb_migrated_v2');
@@ -105,7 +106,6 @@ delete_option('cybersec_403_build');
 delete_option('cybersec_permaban_hwm');
 delete_option('cybersec_seen_version');
 delete_option('cybersec_tb_has_cidr');
-delete_option('cybersec_htaccess_dirty');
 
 // Legacy license keys from older builds
 delete_option('cybersec_license_key');

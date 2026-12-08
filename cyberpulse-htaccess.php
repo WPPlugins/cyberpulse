@@ -1,11 +1,11 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-if (!defined('CYBERPULSE_HTACCESS_BEGIN')) {
-    define('CYBERPULSE_HTACCESS_BEGIN', '# BEGIN CyberPulse Protection');
+if (!defined('CYBERSEC_HTACCESS_BEGIN')) {
+    define('CYBERSEC_HTACCESS_BEGIN', '# BEGIN CyberPulse Protection');
 }
-if (!defined('CYBERPULSE_HTACCESS_END')) {
-    define('CYBERPULSE_HTACCESS_END', '# END CyberPulse Protection');
+if (!defined('CYBERSEC_HTACCESS_END')) {
+    define('CYBERSEC_HTACCESS_END', '# END CyberPulse Protection');
 }
 
 /**
@@ -256,12 +256,28 @@ function cybersec_htaccess_cidr_to_prefixes($cidr) {
  * @return string The complete BEGIN/END-wrapped block, or ''.
  */
 function cybersec_htaccess_build_block($existing = '') {
-    if (!cybersec_htaccess_server_supports()) return '';
-
     $settings = function_exists('cybersec_get_settings') ? (array) cybersec_get_settings() : array();
 
-    // OPT-IN gate: never produce rules unless the admin explicitly enabled it.
-    if (function_exists('cybersec_get_settings') && empty($settings['htaccess_protection_enabled'])) return '';
+    /*
+     * Two independent opt-ins share this block: the firewall rules and the
+     * persistent security headers. Either one being on is enough to generate it —
+     * a site that wants only the headers (so they survive deactivation) must not
+     * be forced to enable the whole firewall.
+     */
+    $firewall_on = !empty($settings['htaccess_protection_enabled']);
+    $headers_on  = !empty($settings['headers_persist_in_htaccess']);
+
+    if (!$firewall_on && !$headers_on) return '';
+
+    /*
+     * The server check applies to the FIREWALL half only. Those rules deny access
+     * and rewrite URLs, so writing them to a host that does not honour
+     * .htaccess would be pointless at best. The header block is different: it is
+     * wrapped in `<IfModule mod_headers.c>`, so an unsupported server ignores it,
+     * and refusing would leave administrators on reverse proxies and containers
+     * unable to persist the headers at all.
+     */
+    if ($firewall_on && !cybersec_htaccess_server_supports()) return '';
 
     $htaccess_path = ABSPATH . '.htaccess';
     $can_write = file_exists($htaccess_path)
@@ -365,8 +381,22 @@ function cybersec_htaccess_build_block($existing = '') {
 
     $allow_conditions = array_values(array_unique($allow_conditions));
 
-    $block  = CYBERPULSE_HTACCESS_BEGIN . "\n";
+    $block  = CYBERSEC_HTACCESS_BEGIN . "\n";
     $block .= "# Generated: " . gmdate('Y-m-d H:i:s') . " UTC\n";
+
+    /*
+     * EVERYTHING BELOW, DOWN TO THE HEADER SECTION, IS FIREWALL RULES.
+     *
+     * It is gated because the block can now exist for the headers alone: a
+     * site that only wants its security headers to survive deactivation must
+     * not silently receive deny rules and file-protection rewrites it never
+     * enabled. Without this gate, "headers only" still produced 23
+     * RewriteRules and an ErrorDocument.
+     *
+     * The header section below is emitted independently, so the two opt-ins
+     * stay genuinely separate.
+     */
+    if ($firewall_on) {
     
     // Custom 403 page — only when the site does not already define one.
     if (!$has_own_403) {
@@ -480,7 +510,28 @@ function cybersec_htaccess_build_block($existing = '') {
     }
 
     $block .= "</IfModule>\n";
-    $block .= CYBERPULSE_HTACCESS_END . "\n";
+
+    } // end firewall rules
+
+    /*
+     * Persistent security headers.
+     *
+     * Written into this same block so enabling or disabling the feature rewrites
+     * it rather than appending a second copy. The rules live in
+     * `<IfModule mod_headers.c>`, so a server without that module ignores them.
+     * The PHP sender checks cybersec_headers_are_in_htaccess() and stays silent
+     * while these are present, which is what prevents duplicated fields.
+     */
+    if (function_exists('cybersec_headers_build_htaccess_rules')
+        && function_exists('cybersec_headers_persist_enabled')
+        && cybersec_headers_persist_enabled()) {
+        $header_rules = cybersec_headers_build_htaccess_rules();
+        if ($header_rules !== '') {
+            $block .= "\n" . $header_rules;
+        }
+    }
+
+    $block .= CYBERSEC_HTACCESS_END . "\n";
 
     return $block;
 }
@@ -688,7 +739,7 @@ function cybersec_htaccess_sync($verify = true) {
     // Strip any existing CyberPulse block first so we do not duplicate it —
     // and so our own previous ErrorDocument line is not mistaken for one the
     // site owner wrote.
-    $pattern = '/' . preg_quote(CYBERPULSE_HTACCESS_BEGIN, '/') . '.*?' . preg_quote(CYBERPULSE_HTACCESS_END, '/') . "\n?/s";
+    $pattern = '/' . preg_quote(CYBERSEC_HTACCESS_BEGIN, '/') . '.*?' . preg_quote(CYBERSEC_HTACCESS_END, '/') . "\n?/s";
     $content = preg_replace($pattern, '', $original);
 
     $block = cybersec_htaccess_build_block($content);
@@ -910,10 +961,41 @@ function cybersec_htaccess_remove() {
     $content = cybersec_fs_get_contents($htaccess_path);
     if ($content === '') return true;
 
-    $pattern = '/' . preg_quote(CYBERPULSE_HTACCESS_BEGIN, '/') . '.*?' . preg_quote(CYBERPULSE_HTACCESS_END, '/') . "\n?/s";
+    $pattern = '/' . preg_quote(CYBERSEC_HTACCESS_BEGIN, '/') . '.*?' . preg_quote(CYBERSEC_HTACCESS_END, '/') . "\n?/s";
     $new_content = preg_replace($pattern, '', $content);
 
     if ($new_content === $content) return true;
+
+    /*
+     * Keep the header rules if the administrator asked them to outlive the
+     * plugin.
+     *
+     * The block has two halves: firewall rules and persistent headers. The
+     * firewall half MUST go on deactivation — a plugin that is no longer running
+     * must not keep enforcing blocks nobody can undo from its UI. The header half
+     * is the opposite: the option exists precisely so the site keeps its security
+     * posture, and deleting it would make the setting a lie.
+     *
+     * The surviving block carries the same BEGIN/END markers, so a later
+     * reactivation rewrites it cleanly instead of stacking a second copy.
+     */
+    $keep_headers = function_exists('cybersec_headers_persist_enabled')
+        && cybersec_headers_persist_enabled()
+        && function_exists('cybersec_headers_build_htaccess_rules');
+
+    if ($keep_headers) {
+        $header_rules = cybersec_headers_build_htaccess_rules();
+
+        if ($header_rules !== '') {
+            $surviving = CYBERSEC_HTACCESS_BEGIN . "\n"
+                       . "# Firewall rules removed: the plugin is deactivated.\n"
+                       . "# Security headers are kept by the \"keep headers when the plugin is off\" option.\n"
+                       . $header_rules
+                       . CYBERSEC_HTACCESS_END . "\n";
+
+            $new_content = $surviving . $new_content;
+        }
+    }
 
     // Atomic as well: a truncated .htaccess breaks the whole site.
     return cybersec_htaccess_write_atomic($htaccess_path, $new_content);
@@ -954,7 +1036,7 @@ add_action('admin_init', 'cybersec_htaccess_maybe_rebuild_403', 20);
  * the transient error reason is surfaced in the JSON response.
  */
 add_action('wp_ajax_cyberpulse_htaccess_sync', function() {
-    $nonce_action = defined('CYBERPULSE_AJAX_NONCE_ACTION') ? CYBERPULSE_AJAX_NONCE_ACTION : 'cybersec_ajax_action';
+    $nonce_action = defined('CYBERSEC_AJAX_NONCE_ACTION') ? CYBERSEC_AJAX_NONCE_ACTION : 'cybersec_ajax_action';
     check_ajax_referer($nonce_action, 'nonce');
     if (!current_user_can('manage_options')) {
         wp_send_json_error(array('message' => 'Access denied'));
@@ -1009,7 +1091,7 @@ add_action('admin_init', function() {
         $htaccess_path = ABSPATH . '.htaccess';
         if (cybersec_fs_exists($htaccess_path)) {
             $content = cybersec_fs_get_contents($htaccess_path);
-            if ($content !== '' && strpos($content, CYBERPULSE_HTACCESS_BEGIN) !== false) {
+            if ($content !== '' && strpos($content, CYBERSEC_HTACCESS_BEGIN) !== false) {
                 cybersec_htaccess_remove();
             }
         }

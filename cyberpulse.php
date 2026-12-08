@@ -3,7 +3,7 @@
  * Plugin Name: CyberPulse — Advanced Security & Bot Protection
  * Plugin URI: https://wordpress.org/plugins/cyberpulse
  * Description: Real-time security heartbeat for your WordPress. Monitors every request, blocks bots instantly, protects against brute force and AI scraping. Feel the pulse of protection. Free version with PRO upgrade available.
- * Version: 5.9.2.0
+ * Version: 5.9.2.1
  * Author: CyberPulse Security
  * Author URI: https://cyberpulse-security.com
  * License: GPLv2 or later
@@ -41,8 +41,8 @@ if (!defined('CYBERSEC_IS_FREE_VERSION')) {
  * once here so individual modules (core, tabs, htaccess) don't have
  * to duplicate the string.
  */
-if (!defined('CYBERPULSE_AJAX_NONCE_ACTION')) {
-    define('CYBERPULSE_AJAX_NONCE_ACTION', 'cybersec_ajax_action');
+if (!defined('CYBERSEC_AJAX_NONCE_ACTION')) {
+    define('CYBERSEC_AJAX_NONCE_ACTION', 'cybersec_ajax_action');
 }
 
 // ------------------------------------------------------------------
@@ -147,6 +147,7 @@ function cybersec_fs_put_contents($file, $data, $flags = 0) {
     }
 
     $fs = cybersec_fs_init();
+    if (!$fs) return false;
     $result = $fs->put_contents($file, $data);
     if ($result !== false && $fs->exists($file)) {
         $fs->chmod($file, 0644);
@@ -163,8 +164,8 @@ function cybersec_fs_put_contents($file, $data, $flags = 0) {
  */
 function cybersec_fs_get_contents($file) {
     $fs = cybersec_fs_init();
-    if (!$fs->exists($file)) return '';
-    return $fs->get_contents($file);
+    if (!$fs || !$fs->exists($file)) return '';
+    return (string) $fs->get_contents($file);
 }
 
 /**
@@ -221,7 +222,7 @@ function cybersec_read_log_tail($file, $max_bytes = 204800) {
  */
 function cybersec_fs_delete($file) {
     $fs = cybersec_fs_init();
-    return $fs->delete($file);
+    return $fs ? $fs->delete($file) : false;
 }
 
 /**
@@ -232,7 +233,7 @@ function cybersec_fs_delete($file) {
  */
 function cybersec_fs_exists($file) {
     $fs = cybersec_fs_init();
-    return $fs->exists($file);
+    return $fs ? $fs->exists($file) : file_exists($file);
 }
 
 /**
@@ -245,7 +246,7 @@ function cybersec_fs_exists($file) {
  */
 function cybersec_fs_move($source, $destination, $overwrite = false) {
     $fs = cybersec_fs_init();
-    return $fs->move($source, $destination, $overwrite);
+    return $fs ? $fs->move($source, $destination, $overwrite) : false;
 }
 
 // ------------------------------------------------------------------
@@ -403,6 +404,24 @@ if (is_admin() || wp_doing_ajax() || (defined('WP_CLI') && WP_CLI)) {
 if (is_admin() || wp_doing_ajax() || wp_doing_cron() || (defined('WP_CLI') && WP_CLI)) {
     require_once __DIR__ . '/cyberpulse-htaccess.php';
 }
+
+/*
+ * AJAX settings save. Loaded only where AJAX runs — it registers an endpoint and
+ * nothing else, so a front-end request has no reason to pay for it.
+ */
+if (is_admin() || wp_doing_ajax()) {
+    require_once __DIR__ . '/includes/class-settings-ajax.php';
+}
+
+/*
+ * Security headers must load on the FRONT END as well: they are sent on
+ * `send_headers`, which only runs for visitor requests. Loading this inside the
+ * admin block above would mean the headers never reach a visitor.
+ *
+ * The module also carries the `.htaccess` rule builder, which the admin screen
+ * reads, so htaccess.php is required first (above) for the sync functions.
+ */
+require_once __DIR__ . '/includes/class-security-headers.php';
 
 // ------------------------------------------------------------------
 // Lifecycle hooks

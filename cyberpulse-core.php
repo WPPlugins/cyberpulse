@@ -315,7 +315,7 @@ define('CYBERSEC_PERMABAN_LADDER_HITS', 3);
 define('CYBERSEC_SUBNET_ESCALATION_IPS', 3);
 define('CYBERSEC_PERMABAN_LADDER_OPTION', 'cybersec_permaban_ladder');
 define('CYBERSEC_PERMABAN_MIGRATION_OPTION', 'cybersec_permaban_migrated');
-define('CYBERSEC_VERSION', '5.9.2.0');
+define('CYBERSEC_VERSION', '5.9.2.1');
 
 /**
  * Schema revision of the temporary-block table. Bump to re-run dbDelta().
@@ -495,6 +495,17 @@ function cybersec_get_settings() {
     // template does not list would lose those resources the moment the header
     // goes out. The administrator opts in, having seen the description.
     'enable_csp_headers' => 0,
+    /*
+     * Browser-hardening headers start switched OFF, like CSP: each one changes
+     * what the browser is told to refuse, and an administrator should turn it on
+     * having seen the description rather than discover it after an update.
+     */
+    'enable_nosniff_header' => 0,
+    'enable_referrer_policy' => 0,
+    'enable_permissions_policy' => 0,
+    'enable_hsts_header' => 0,
+    'enable_xss_protection_header' => 0,
+    'headers_persist_in_htaccess' => 0,
     );
     
     $settings = wp_parse_args(get_option(CYBERSEC_SETTINGS_OPTION, array()), $defaults);
@@ -3205,9 +3216,16 @@ function cybersec_is_datacenter_ip($ip) {
         return $cache[$cache_key];
     }
 
-    if (cybersec_ip_asn($ip) !== null) {
-        $cache[$cache_key] = true;
-        return true;
+    $asn_info = cybersec_ip_asn($ip);
+    if ($asn_info !== null) {
+        // AS13335 (Cloudflare) and AS15169 (Google) run legitimate proxy and
+        // crawler fleets; the bundled BGP table includes AS13335 for ASN
+        // verification, so exclude both here to avoid flagging Cloudflare WARP,
+        // iCloud Private Relay or Googlebot as datacenter abuse.
+        $non_dc_asns = array(13335, 15169);
+        $is_dc       = !in_array((int) $asn_info['asn'], $non_dc_asns, true);
+        $cache[$cache_key] = $is_dc;
+        return $is_dc;
     }
     
     $subnets = cybersec_get_datacenter_subnets(); 
@@ -4896,6 +4914,49 @@ function cybersec_tb_table() {
 }
 
 /**
+ * Identifies the installation a cached table verdict was measured on.
+ *
+ * The verdict lives in the options table, and an options table can be copied
+ * into a DIFFERENT installation that never ran this plugin's installer.
+ * Plugin Check's runtime environment is exactly that: it clones every option
+ * row into a `wp_pc_` prefixed sandbox (see Runtime_Environment_Setup) but
+ * creates only WordPress's own tables, so a copied "the table exists" verdict
+ * is wrong there. The plugin then trusts it, queries a table that was never
+ * created and logs a database error on every request — the `wp_pc_` flood this
+ * guard exists to prevent.
+ *
+ * Recording the site the verdict belongs to lets a foreign (copied) verdict be
+ * recognised and re-probed instead of trusted. It also covers the host move
+ * and prefix change cases the previous comment only warned about.
+ *
+ * @return string
+ */
+function cybersec_tb_context_key() {
+    global $wpdb;
+
+    if (!($wpdb instanceof \wpdb)) {
+        return '';
+    }
+
+    return $wpdb->prefix . '|' . (defined('DB_NAME') ? DB_NAME : '');
+}
+
+/**
+ * Per-request table verdict, shared by reference.
+ *
+ * A plain static inside cybersec_tb_ready() could not be reset from
+ * cybersec_tb_invalidate(), so after the first failed query the rest of the
+ * request kept trusting the stale "yes" and repeated the same failing query.
+ *
+ * @return bool|null
+ */
+function &cybersec_tb_ready_store() {
+    static $ready = null;
+
+    return $ready;
+}
+
+/**
  * Returns true when the temporary-block table exists.
  *
  * Cached per request: the check itself hits the database.
@@ -4904,30 +4965,13 @@ function cybersec_tb_table() {
  * @return bool
  */
 function cybersec_tb_ready($refresh = false) {
-    static $ready = null;
+    $ready = &cybersec_tb_ready_store();
 
     if ($refresh) {
         $ready = null;
-        $known = '';
-    } else {
-        $known = get_option('cybersec_tb_present', '');
     }
 
     if ($ready !== null) {
-        return $ready;
-    }
-
-    // The verdict is also stored in an option: a SHOW TABLES on every request
-    // would be a database round-trip on the hot path, and the table only
-    // appears or disappears on activation, upgrade or uninstall.
-
-    if ($known === 'yes') {
-        $ready = true;
-        return $ready;
-    }
-
-    if ($known === 'no') {
-        $ready = false;
         return $ready;
     }
 
@@ -4938,13 +4982,30 @@ function cybersec_tb_ready($refresh = false) {
         return $ready;
     }
 
+    // The verdict is also stored in an option: a SHOW TABLES on every request
+    // would be a database round-trip on the hot path, and the table only
+    // appears or disappears on activation, upgrade or uninstall.
+    //
+    // A verdict is only usable when it was measured HERE: a copied options
+    // table (Plugin Check sandbox, staging clone, restored dump) carries the
+    // verdict of the site it came from, where the table did exist.
+    $known = $refresh ? '' : get_option('cybersec_tb_present', '');
+
+    if (($known === 'yes' || $known === 'no')
+        && get_option('cybersec_tb_context', '') === cybersec_tb_context_key()) {
+        $ready = ($known === 'yes');
+        return $ready;
+    }
+
     $table = cybersec_tb_table();
 
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time schema probe; the verdict is cached in an option.
     $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
     $ready = ($found === $table);
 
+    // Both are tiny and are read on the hot path, so they belong in alloptions.
     update_option('cybersec_tb_present', $ready ? 'yes' : 'no', true);
+    update_option('cybersec_tb_context', cybersec_tb_context_key(), true);
 
     return $ready;
 }
@@ -4961,7 +5022,13 @@ function cybersec_tb_ready($refresh = false) {
  * @return void
  */
 function cybersec_tb_invalidate() {
+    // Drop the per-request memo too, or every later call in this request keeps
+    // trusting "yes" and repeats the very query that just failed.
+    $ready = &cybersec_tb_ready_store();
+    $ready = null;
+
     update_option('cybersec_tb_present', '', true);
+    update_option('cybersec_tb_context', '', true);
 }
 
 /**
@@ -5004,10 +5071,9 @@ function cybersec_tb_install() {
 
     dbDelta($sql);
 
+    // Re-probes and persists both the verdict and the install it belongs to,
+    // so the next request does not probe again.
     $ready = cybersec_tb_ready(true);
-
-    // Refresh the persistent verdict so the next request does not probe again.
-    update_option('cybersec_tb_present', $ready ? 'yes' : 'no', true);
 
     return $ready;
 }
@@ -5343,7 +5409,12 @@ function cybersec_tb_maybe_upgrade() {
         // instead of running the option store forever. The re-probe is
         // throttled so a host where the table genuinely does not exist does
         // not pay for SHOW TABLES on every admin page.
-        if (get_option('cybersec_tb_present') === 'yes') {
+        //
+        // The verdict must also belong to THIS installation: a copied options
+        // row otherwise makes a sandbox (or a staging clone) skip this re-probe
+        // and keep querying a table it never created.
+        if (get_option('cybersec_tb_present') === 'yes'
+            && get_option('cybersec_tb_context', '') === cybersec_tb_context_key()) {
             return;
         }
 
@@ -5880,15 +5951,18 @@ function cybersec_cleanup_stale_transients() {
         }
         
         $transient_pattern = '_transient_' . $pattern;
+        // Two-step SELECT + delete_option() for SQLite compatibility:
+        // "DELETE t.* FROM ... LEFT JOIN ..." is MySQL-only syntax and fails
+        // on WordPress SQLite installs.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin transient cleanup, no caching possible
-        $orphaned = $wpdb->query(
+        $orphaned_rows = $wpdb->get_col(
             $wpdb->prepare(
-                "DELETE t.* 
+                "SELECT t.option_name
                  FROM {$wpdb->options} t
-                 LEFT JOIN {$wpdb->options} tt 
+                 LEFT JOIN {$wpdb->options} tt
                      ON tt.option_name = CONCAT('_transient_timeout_', SUBSTRING(t.option_name, 12))
-                 WHERE t.option_name LIKE %s 
-                   AND t.option_name NOT LIKE %s 
+                 WHERE t.option_name LIKE %s
+                   AND t.option_name NOT LIKE %s
                    AND tt.option_id IS NULL
                  LIMIT %d",
                 $transient_pattern,
@@ -5896,9 +5970,13 @@ function cybersec_cleanup_stale_transients() {
                 $limit
             )
         );
-        
-        if ($orphaned) {
-            $cleaned += $orphaned;
+
+        if (is_array($orphaned_rows) && !empty($orphaned_rows)) {
+            foreach ($orphaned_rows as $orphan_name) {
+                if (delete_option($orphan_name)) {
+                    $cleaned++;
+                }
+            }
         }
     }
     
@@ -6112,11 +6190,9 @@ function cybersec_add_permanent_blocked_subnet($subnet, $reason = '', $ip = '', 
         cybersec_clear_cache_permanent();
         if (!empty($ip)) { $offenders = get_option(CYBERSEC_REPEAT_OPTION, array()); if (isset($offenders[$ip])) { unset($offenders[$ip]); update_option(CYBERSEC_REPEAT_OPTION, $offenders); } } 
 
-        // The .htaccess deny list is rebuilt by the 5-minute cron, not here:
+        // The .htaccess deny list is rebuilt by the background sync cron, not here:
         // a ban must never cost a file write on the request that triggered it.
-        if (function_exists('cybersec_htaccess_mark_dirty')) {
-            cybersec_htaccess_mark_dirty();
-        }
+        cybersec_mark_edge_dirty();
 
         return true; 
     }
@@ -6144,10 +6220,8 @@ function cybersec_remove_permanent_blocked_subnet($subnet) {
             cybersec_permaban_ladder_forget($base);
         }
 
-        // The .htaccess deny list is rebuilt by the 5-minute cron, not here.
-        if (function_exists('cybersec_htaccess_mark_dirty')) {
-            cybersec_htaccess_mark_dirty();
-        }
+        // The .htaccess deny list is rebuilt by the background sync cron, not here.
+        cybersec_mark_edge_dirty();
 
         return true; 
     } 
@@ -6872,8 +6946,8 @@ function cybersec_ban_and_log($ip, $reason, $permanent = true) {
     }
 
     $subnet    = $use_wide ? cybersec_get_subnet_16($ip) : cybersec_get_subnet_24($ip);
-    $subnet_ip = strtok($subnet, '/');
-    $is_search = cybersec_is_search_engine_subnet($subnet_ip);
+    $subnet_ip = (string) strtok($subnet, '/');
+    $is_search = $subnet_ip !== '' && cybersec_is_search_engine_subnet($subnet_ip);
 
     if ($permanent && !$is_search) {
         // Anything already covered by a permanent record (own /32 or a banned
@@ -8346,6 +8420,9 @@ function cybersec_get_ai_bot_signatures_map() {
         'Meta-ExternalAgent' => 'training',
         'meta-externalagent' => 'training',
         'Meta-ExternalFetcher' => 'training',
+        'meta-externalfetcher' => 'training',
+        'Meta-WebIndexer' => 'training',
+        'meta-webindexer' => 'training',
 
         // Google (Gemini training)
         'Google-Extended' => 'training',
@@ -8515,10 +8592,8 @@ function cybersec_is_bot_user_agent($ua, $ip = '') {
         }
     }
 
-    // Meta bots
-    if (stripos($ua, 'meta-webindexer') !== false) return false;
-    if (stripos($ua, 'meta-externalagent') !== false) return false;
-    if (stripos($ua, 'meta-externalfetcher') !== false) return false;
+    // Meta link-preview crawlers (AI scrapers meta-webindexer / meta-externalagent
+    // are already handled by the AI bot check above when enabled).
     if (stripos($ua, 'facebookexternalhit') !== false) return false;
     if (stripos($ua, 'facebookcatalog') !== false) return false;
     if (stripos($ua, 'FacebookBot') !== false) return false;
@@ -9596,7 +9671,6 @@ function cybersec_check_all(){
     // ============================================================
     if (cybersec_check_ai_scraper()) {
         cybersec_increment_stat('blocked');
-        cybersec_log_blocked_bot($early_ip, cybersec_translate('AI Scraping Bot') . ' — ' . cybersec_translate('PERMANENTLY BLOCKED'));
         cybersec_show_block_page($early_ip, cybersec_translate('AI Scraping Bot. Access denied.'));
         exit;
     }
@@ -9806,12 +9880,28 @@ function cybersec_check_all(){
 
                 if (!$has_site_ref
                     && (stripos($ua_check, 'Mozilla') === false || strlen($ua_check) < 30)) {
+                    $hotlink_reason = 'Hotlink: uploads без Referer, UA: ' . substr($ua_check, 0, 40);
                     cybersec_increment_stat('blocked');
+                    cybersec_track_repeat_offender($ip_early, $hotlink_reason);
                     cybersec_ban_and_log(
                         $ip_early,
-                        'Hotlink: uploads без Referer, UA: ' . substr($ua_check, 0, 40),
+                        $hotlink_reason,
                         false
                     );
+
+                    // Escalate persistent hotlinkers (e.g. fzjuelich-bot hammering
+                    // missing uploads for hours) into the permaban ladder after 5
+                    // temporary blocks, matching cybersec_block_and_exit().
+                    $offenders_hot = get_option(CYBERSEC_REPEAT_OPTION, array());
+                    $hot_count     = isset($offenders_hot[$ip_early]['count']) ? (int) $offenders_hot[$ip_early]['count'] : 0;
+                    if ($hot_count >= 5) {
+                        cybersec_ban_and_log(
+                            $ip_early,
+                            cybersec_translate('Auto-permaban after') . ' ' . $hot_count . ' ' . cybersec_translate('blocks'),
+                            true
+                        );
+                    }
+
                     cybersec_show_block_page($ip_early, cybersec_translate('Hotlink protection. Access denied.'));
                     exit;
                 }
@@ -10026,7 +10116,6 @@ function cybersec_check_all(){
     // `!cybersec_is_admin_ip($ip)` here.
     if (cybersec_check_ai_scraper()) {
         cybersec_increment_stat('blocked');
-        cybersec_log_blocked_bot($ip, cybersec_translate('AI Scraping Bot') . ' — ' . cybersec_translate('PERMANENTLY BLOCKED'));
         cybersec_show_block_page($ip, cybersec_translate('AI Scraping Bot. Access denied.'));
         exit;
     }
@@ -10113,28 +10202,38 @@ function cybersec_check_all(){
     );
 
     $check_data = array();
-    // phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Raw data is required for XSS detection; sanitized only after a pattern match, for logging.
+    // phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Raw data is required for XSS/SQLi detection; sanitized only after a pattern match, for logging.
     if (isset($_SERVER['QUERY_STRING'])) {
-        $check_data[] = wp_unslash($_SERVER['QUERY_STRING']);
+        $qs_raw = wp_unslash($_SERVER['QUERY_STRING']);
+        $check_data[] = $qs_raw;
+        $qs_dec = rawurldecode($qs_raw);
+        if ($qs_dec !== $qs_raw) {
+            $check_data[] = $qs_dec;
+        }
     }
     if (isset($_SERVER['REQUEST_URI'])) {
-        $check_data[] = wp_unslash($_SERVER['REQUEST_URI']);
+        $uri_raw = wp_unslash($_SERVER['REQUEST_URI']);
+        $check_data[] = $uri_raw;
+        $uri_dec = rawurldecode($uri_raw);
+        if ($uri_dec !== $uri_raw) {
+            $check_data[] = $uri_dec;
+        }
     }
-    // phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
     if (isset($_GET) && !empty($_GET)) {
         foreach ($_GET as $key => $val) {
-            if (is_string($val)) $check_data[] = $val;
-            if (is_string($key)) $check_data[] = $key;
+            if (is_string($val)) $check_data[] = wp_unslash($val);
+            if (is_string($key)) $check_data[] = wp_unslash($key);
         }
     }
     if (!current_user_can('manage_options')) {
         if (isset($_POST) && !empty($_POST)) {
             foreach ($_POST as $key => $val) {
-                if (is_string($val)) $check_data[] = $val;
-                if (is_string($key)) $check_data[] = $key;
+                if (is_string($val)) $check_data[] = wp_unslash($val);
+                if (is_string($key)) $check_data[] = wp_unslash($key);
             }
         }
     }
+    // phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
     // phpcs:enable WordPress.Security.NonceVerification.Recommended
     // phpcs:enable WordPress.Security.NonceVerification.Missing
 
@@ -11108,7 +11207,7 @@ function cybersec_maybe_sync_page_logs_stats() {
     
     if (function_exists('sys_getloadavg')) {
         $load = sys_getloadavg();
-        if ($load[0] > 5) {
+        if (is_array($load) && isset($load[0]) && $load[0] > 5) {
             return;
         }
     }
@@ -11726,46 +11825,59 @@ function cybersec_match_sql_injection($data) {
         return '';
     }
 
+    // Normalise URL-encoding and WordPress slashes so encoded quotes (%27)
+    // and magic-quoted inputs (\') cannot evade quote-sensitive rules.
+    if (strpos($data, '%') !== false) {
+        $data = rawurldecode($data);
+    }
+    if (strpos($data, '\\') !== false) {
+        $data = wp_unslash($data);
+    }
+
     // Cheap pre-filter: an injection has to contain at least one quote,
     // parenthesis, comment marker or hyphen. Plain prose ("subscribe to our
     // newsletter") never does, and skipping it avoids running ~25 regexes on
     // every request.
-    if (!preg_match('/[\'"()\-;#*]|%27|%22/i', $data)) {
+    if (!preg_match('/[\'"()\-;#*]/', $data)) {
         return '';
     }
 
     $signatures = array(
-        'UNION SELECT'      => '/\bUNION\b[\s\S]{0,40}?\bSELECT\b/i',
-        'SELECT ... FROM'   => '/\bSELECT\b[\s\S]{0,200}?\bFROM\b/i',
-        'INSERT INTO'       => '/\bINSERT\s+INTO\b/i',
-        'DELETE FROM'       => '/\bDELETE\s+FROM\b/i',
-        'DROP TABLE'        => '/\bDROP\s+(TABLE|DATABASE|INDEX)\b/i',
-        'UPDATE ... SET'    => '/\bUPDATE\s+[`"\w]+\s+SET\b/i',
-        'TRUNCATE TABLE'    => '/\bTRUNCATE\s+TABLE\b/i',
+        'UNION SELECT'       => '/\bUNION\b(?:\s+ALL\b)?[\s\S]{0,40}?\bSELECT\b/i',
+        // Require SQL-shaped projection tokens between SELECT and FROM (e.g.
+        // *, table.*, func(...), `col`, or a comma-separated identifier list)
+        // so natural-language prose ("Please select an item from our catalog (10%)")
+        // is never mistaken for a query.
+        'SELECT ... FROM'    => '/\bSELECT\s+(?:DISTINCT\s+|ALL\s+)?(?:\*|[`"\']?\w+[`"\']?\.\*|\w+\s*\([^)]{0,80}\)|[`"\']?\w+[`"\']?(?:\s*,\s*[`"\']?\w+[`"\']?)++|@@\w+)\s+FROM\s+[`"\']?\w+/i',
+        'INSERT INTO'        => '/\bINSERT\s+INTO\s+[`"\']?\w+/i',
+        'DELETE FROM'        => '/\bDELETE\s+FROM\s+[`"\']?\w+/i',
+        'DROP TABLE'         => '/\bDROP\s+(TABLE|DATABASE|INDEX)\b/i',
+        'UPDATE ... SET'     => '/\bUPDATE\s+[`"\w]+\s+SET\s+[`"\w]+\s*=/i',
+        'TRUNCATE TABLE'     => '/\bTRUNCATE\s+TABLE\b/i',
         'INFORMATION_SCHEMA' => '/\bINFORMATION_SCHEMA\b/i',
-        'tautology'         => '/\b(?:OR|AND)\b\s+[\'"]?\d+[\'"]?\s*=\s*[\'"]?\d+/i',
+        'tautology'          => '/(?:[\'"\)]|\b\d+)\s*(?:OR|AND)\b\s+[\'"]?\d+[\'"]?\s*=\s*[\'"]?\d+/i',
         // Quoted tautology: ' OR 'a'='a' — no digits, so the rule above misses
         // it. Requires compares of two quoted strings around an operator,
         // which no ordinary sentence contains.
-        'quoted tautology'  => '/\x27\s*(?:OR|AND)\s+\x27[^\x27]*\x27\s*=\s*\x27[^\x27]*\x27/i',
+        'quoted tautology'   => '/[\x27"]\s*(?:OR|AND)\s+[\x27"][^\x27"]*[\x27"]\s*=\s*[\x27"]/i',
         // A bare identifier followed only by a comment opener: admin'/*
         // This is the truncated-payload shape, where the rest of the original
         // query is commented out. Anchored to the WHOLE value so prose that
         // merely contains a quote and a /* does not match.
         'commented out tail' => '/^[A-Za-z0-9_.\-]*\x27\s*(?:\/\*|--|#)\s*$/i',
-        'time-based blind'  => '/\b(SLEEP|BENCHMARK|PG_SLEEP)\s*\(\s*\d+/i',
-        'WAITFOR DELAY'     => '/\bWAITFOR\s+DELAY\b/i',
-        'hex literal'       => '/\b0x[0-9a-f]{16,}\b/i',
-        'stacked query'     => '/;\s*(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER)\b/i',
-        'comment-terminated' => '/\bSELECT\b[\s\S]{0,200}?(--|#|\/\*)/i',
-        'CONCAT()'          => '/\bCONCAT\s*\(\s*[\'"@]/i',
-        'CHAR()'            => '/\bCHAR\s*\(\s*\d+\s*,\s*\d+/i',
-        'CONVERT()'         => '/\bCONVERT\s*\(\s*\w+\s+USING\s+\w+/i',
-        'EXEC()'            => '/\bEXEC(UTE)?\s*\(\s*[\'"@]/i',
-        'XP_CMDSHELL'       => '/\bXP_CMDSHELL\b/i',
-        'SP_EXECUTESQL'     => '/\bSP_EXECUTESQL\b/i',
-        'LOAD_FILE()'       => '/\bLOAD_FILE\s*\(\s*[\'"]/i',
-        'INTO OUTFILE'      => '/\bINTO\s+(OUT|DUMP)FILE\b/i',
+        'time-based blind'   => '/\b(SLEEP|BENCHMARK|PG_SLEEP)\s*\(\s*\d+/i',
+        'WAITFOR DELAY'      => '/\bWAITFOR\s+DELAY\b/i',
+        'hex literal'        => '/\b0x[0-9a-f]{16,}\b/i',
+        'stacked query'      => '/;\s*(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER)\b/i',
+        'comment-terminated' => '/\bSELECT\s+(?:\*|[`"\']?\w+)[\s\S]{0,120}?(--|#|\/\*)/i',
+        'CONCAT()'           => '/\bCONCAT\s*\(\s*[\'"@]/i',
+        'CHAR()'             => '/\bCHAR\s*\(\s*\d+\s*,\s*\d+/i',
+        'CONVERT()'          => '/\bCONVERT\s*\(\s*\w+\s+USING\s+\w+/i',
+        'EXEC()'             => '/\bEXEC(UTE)?\s*\(\s*[\'"@]/i',
+        'XP_CMDSHELL'        => '/\bXP_CMDSHELL\b/i',
+        'SP_EXECUTESQL'      => '/\bSP_EXECUTESQL\b/i',
+        'LOAD_FILE()'        => '/\bLOAD_FILE\s*\(\s*[\'"]/i',
+        'INTO OUTFILE'       => '/\bINTO\s+(OUT|DUMP)FILE\b/i',
     );
 
     foreach ($signatures as $label => $pattern) {
@@ -12764,8 +12876,23 @@ function cybersec_send_csp_headers() {
     // headers_sent() is checked because a warning or a stray echo earlier in
     // the request would otherwise turn this into a PHP notice on every page.
     if (!headers_sent()) {
+        /*
+         * X-Frame-Options is also written into .htaccess when the administrator
+         * opts into keeping the headers after deactivation. Sending it here as well
+         * would give the browser the field twice — harmless in practice, but the
+         * point of the guard is that no field is ever duplicated.
+         *
+         * The CSP itself is not persisted (its policy is built here from the
+         * enabled sources), so it is always sent from PHP.
+         */
+        $cp_headers_in_file = function_exists('cybersec_headers_are_in_htaccess')
+            && cybersec_headers_are_in_htaccess();
+
+        if (!$cp_headers_in_file) {
+            header('X-Frame-Options: SAMEORIGIN');
+        }
+
         header('Content-Security-Policy: ' . $csp);
-        header('X-Frame-Options: SAMEORIGIN');
     }
 }
 add_action('send_headers', 'cybersec_send_csp_headers', 20);
@@ -13082,7 +13209,7 @@ function cybersec_auto_clean_logs(){
     // Clean old stats
     $st = get_option(CYBERSEC_STATS_OPTION, array());
     $ch = false;
-    $cut_date = current_time('Y-m-d', strtotime("-{$d} days"));
+    $cut_date = (string) wp_date('Y-m-d', strtotime("-{$d} days"));
     
     foreach (array_keys($st) as $dt) {
         if ($dt < $cut_date) {
@@ -13279,7 +13406,7 @@ function cybersec_audit_hooks() {
     add_action('wp_login_failed', function($un) { $u = get_user_by('login', $un); $uid = $u ? $u->ID : 0; cybersec_audit_log('LOGIN_FAILED', cybersec_translate('Failed login attempt') . ": {$un}", $uid); });
     add_action('wp_logout', function() { $u = wp_get_current_user(); cybersec_audit_log('LOGOUT', cybersec_translate('User') . " {$u->user_login} " . cybersec_translate('logged out'), $u->ID); });
     add_action('password_reset', function($u, $np) { cybersec_audit_log('PASSWORD_RESET', cybersec_translate('User') . " {$u->user_login} " . cybersec_translate('changed password'), $u->ID); }, 10, 2);
-    add_action('profile_update', function($uid, $oud) { $u = get_userdata($uid); cybersec_audit_log('PROFILE_UPDATE', cybersec_translate('User') . " {$u->user_login} " . cybersec_translate('updated profile'), $uid); }, 10, 2);
+    add_action('profile_update', function($uid, $oud) { $u = get_userdata($uid); $uname = $u ? $u->user_login : 'unknown'; cybersec_audit_log('PROFILE_UPDATE', cybersec_translate('User') . " {$uname} " . cybersec_translate('updated profile'), $uid); }, 10, 2);
     add_action('activated_plugin', function($p, $nw) { $u = wp_get_current_user(); cybersec_audit_log('PLUGIN_ACTIVATED', cybersec_translate('Plugin') . " '{$p}' " . cybersec_translate('activated by user') . " {$u->user_login}", $u->ID); }, 10, 2);
     add_action('deactivated_plugin', function($p, $nw) { $u = wp_get_current_user(); cybersec_audit_log('PLUGIN_DEACTIVATED', cybersec_translate('Plugin') . " '{$p}' " . cybersec_translate('deactivated by user') . " {$u->user_login}", $u->ID); }, 10, 2);
     add_action('update_option_' . CYBERSEC_SETTINGS_OPTION, function($ov, $nv) { $u = wp_get_current_user(); cybersec_audit_log('SETTINGS_CHANGED', cybersec_translate('CyberPulse settings changed by user') . " {$u->user_login}", $u->ID); }, 10, 2);
@@ -13321,7 +13448,7 @@ function cybersec_activate(){
     if(!cybersec_fs_exists(CYBERSEC_LOG_DIR.'index.php')) { cybersec_fs_put_contents(CYBERSEC_LOG_DIR.'index.php','<?php // Silence is golden'); }
     if(get_option(CYBERSEC_PAGES_OPTION)===false) update_option(CYBERSEC_PAGES_OPTION,array());
     if(get_option(CYBERSEC_BOT_OPTIONS)===false) update_option(CYBERSEC_BOT_OPTIONS,cybersec_get_default_bot_options());
-    if(get_option(CYBERSEC_SETTINGS_OPTION)===false) { $default_settings = cybersec_get_settings(); $recommended = array('auto_unblock_minutes'=>30,'alert_threshold'=>20,'alert_minutes'=>5,'brute_max_attempts'=>5,'brute_window_minutes'=>15,'rate_limit_requests'=>40,'rate_limit_window'=>60,'max_revisions'=>5,'auto_clean_logs_days'=>30,'referer_history_threshold'=>1,'referer_rate_1min'=>5,'referer_rate_5min'=>10,'referer_same_page'=>3,'referer_no_proxy_rate'=>3); $default_settings = array_merge($default_settings, $recommended); update_option(CYBERSEC_SETTINGS_OPTION, $default_settings); }
+    if(get_option(CYBERSEC_SETTINGS_OPTION)===false) { $default_settings = cybersec_get_settings(); $recommended = array('auto_unblock_minutes'=>30,'alert_threshold'=>20,'alert_minutes'=>5,'brute_max_attempts'=>5,'brute_window_minutes'=>15,'rate_limit_requests'=>20,'rate_limit_window'=>60,'max_revisions'=>5,'auto_clean_logs_days'=>30,'referer_history_threshold'=>1,'referer_rate_1min'=>5,'referer_rate_5min'=>10,'referer_same_page'=>3,'referer_no_proxy_rate'=>3); $default_settings = array_merge($default_settings, $recommended); update_option(CYBERSEC_SETTINGS_OPTION, $default_settings); update_option('cybersec_flood_threshold_v2', 1, true); }
     if(get_option(CYBERSEC_WHITELIST_OPTION)===false) update_option(CYBERSEC_WHITELIST_OPTION,array());
     if(get_option(CYBERSEC_TEMP_BLOCKS_OPTION)===false) update_option(CYBERSEC_TEMP_BLOCKS_OPTION,array());
     if(get_option(CYBERSEC_BRUTE_OPTION)===false) update_option(CYBERSEC_BRUTE_OPTION,array());

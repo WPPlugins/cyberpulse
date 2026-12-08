@@ -772,6 +772,13 @@
             var input = target.id === 'js-filter-page-log' ? target : target.closest('.js-filter-page-log');
             swPageFilterLog(input.value);
         }
+
+        if (target.classList && target.classList.contains('js-table-search')) {
+            var wrapId = target.getAttribute('data-target');
+            if (wrapId) {
+                swFilterTableWrap(wrapId, target.value, target);
+            }
+        }
     });
 
     /**
@@ -782,46 +789,6 @@
             filterAuditEvents();
         }
     });
-
-    // ==================== TABLE SORT ====================
-
-    /**
-     * Sorts a table by a given column, in place. Toggles between
-     * ascending and descending on repeated calls.
-     *
-     * @param {HTMLTableElement} table     Target table.
-     * @param {number}           colIndex  Column index to sort by.
-     * @param {boolean}          isNumeric Whether the column is numeric.
-     */
-    window.swSortTable = function(table, colIndex, isNumeric) {
-        var tbody = table.querySelector('tbody');
-        if (!tbody) return;
-        // Pagination is idempotent: the first run builds the controls and
-        // hides the out-of-range rows. Running it again on every tab click
-        // re-wrote display:none for up to 1000 rows and made FREE feel laggy.
-        if (container.getAttribute('data-sw-paginated') === '1') return;
-        container.setAttribute('data-sw-paginated', '1');
-        var rows = Array.from(tbody.querySelectorAll('tr'));
-        var asc = table.getAttribute('data-sort-dir') !== 'asc';
-        table.setAttribute('data-sort-dir', asc ? 'asc' : 'desc');
-        rows.sort(function(a, b) {
-            var av = (a.cells[colIndex] || a.children[colIndex]).textContent.trim();
-            var bv = (b.cells[colIndex] || b.children[colIndex]).textContent.trim();
-            if (isNumeric) {
-                av = parseFloat(av.replace(/[^0-9.-]/g, '')) || 0;
-                bv = parseFloat(bv.replace(/[^0-9.-]/g, '')) || 0;
-                return asc ? av - bv : bv - av;
-            }
-            return asc ? av.localeCompare(bv) : bv.localeCompare(av);
-        });
-        rows.forEach(function(r) { tbody.appendChild(r); });
-        table.querySelectorAll('th .sw-sort-arrow').forEach(function(a) { a.textContent = ''; });
-        var h = table.querySelectorAll('th')[colIndex];
-        if (h) {
-            var arrow = h.querySelector('.sw-sort-arrow');
-            if (arrow) arrow.textContent = asc ? ' ' : ' ';
-        }
-    };
 
     // ==================== PAGINATION ====================
 
@@ -1153,7 +1120,19 @@
         var val = filter.value;
         var entries = document.querySelectorAll('#sw-audit-log-ta .sw-log-entry');
         entries.forEach(function(entry) {
-            entry.style.display = (val === 'all' || entry.textContent.indexOf(val) !== -1) ? '' : 'none';
+            if (val === 'all') {
+                entry.style.display = '';
+                return;
+            }
+            var ev = entry.getAttribute('data-event') || '';
+            if (ev) {
+                var match = (val === 'LOGIN')
+                    ? (ev === 'LOGIN')
+                    : (ev === val || ev.indexOf(val) === 0);
+                entry.style.display = match ? '' : 'none';
+            } else {
+                entry.style.display = (entry.textContent.indexOf(val) !== -1) ? '' : 'none';
+            }
         });
     };
 
@@ -1368,28 +1347,62 @@
      * @param {string} query Substring to match (case-insensitive).
      */
     window.swFilterPermanent = function(query) {
-        var table = document.querySelector('#sw-permanent-wrap table tbody');
-        if (!table) return;
-        var rows = table.querySelectorAll('tr');
-        var q = query.toLowerCase().trim();
+        var input = document.getElementById('sw-permanent-search');
+        swFilterTableWrap('sw-permanent-wrap', query, input);
+    };
+
+    /**
+     * Generic table filter for any `.cp-prot-table-wrap` container.
+     * Hides pagination while a filter query is active and restores it when cleared.
+     *
+     * @param {string}           wrapId      DOM id of the table wrapper.
+     * @param {string}           query       Substring to match.
+     * @param {HTMLElement|null} searchInput Input element that triggered the filter.
+     */
+    window.swFilterTableWrap = function(wrapId, query, searchInput) {
+        var wrap = document.getElementById(wrapId);
+        if (!wrap) return;
+        var tbody = wrap.querySelector('table tbody');
+        if (!tbody) return;
+        var rows = tbody.querySelectorAll('tr');
+        var q = (query || '').toLowerCase().trim();
         var found = 0;
-        rows.forEach(function(row) {
-            var text = row.textContent.toLowerCase();
-            if (!q || text.indexOf(q) !== -1) { row.style.display = ''; found++; }
-            else { row.style.display = 'none'; }
-        });
-        var info = document.getElementById('sw-permanent-search-info');
-        if (!info) {
-            info = document.createElement('div');
-            info.id = 'sw-permanent-search-info';
-            info.style.cssText = 'font-size:11px;color:var(--sw-text-secondary);margin-top:5px;';
-            var searchInput = document.getElementById('sw-permanent-search');
-            if (searchInput) searchInput.parentNode.insertBefore(info, searchInput.nextSibling);
+
+        var nav = wrap.querySelector('.sw-pagination');
+        if (!q) {
+            if (wrap.getAttribute('data-sw-paginated') === '1') {
+                wrap.removeAttribute('data-sw-paginated');
+                if (nav) nav.style.display = '';
+                swPaginate(wrapId, 30);
+            } else {
+                rows.forEach(function(row) { row.style.display = ''; });
+            }
+        } else {
+            if (nav) nav.style.display = 'none';
+            rows.forEach(function(row) {
+                var text = row.textContent.toLowerCase();
+                if (text.indexOf(q) !== -1) {
+                    row.style.display = '';
+                    found++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
         }
-        var i18n = (typeof cybersecAdmin !== 'undefined' && cybersecAdmin.i18n) ? cybersecAdmin.i18n : {};
-        var foundText = i18n.found || 'found';
-        if (q) info.textContent = ' ' + found + ' / ' + rows.length + ' ' + foundText;
-        else info.textContent = '';
+
+        if (searchInput) {
+            var infoId = wrapId + '-search-info';
+            var info = document.getElementById(infoId);
+            if (!info) {
+                info = document.createElement('div');
+                info.id = infoId;
+                info.style.cssText = 'font-size:11px;color:var(--sw-text-secondary);margin-top:5px;';
+                searchInput.parentNode.insertBefore(info, searchInput.nextSibling);
+            }
+            var i18n = (typeof cybersecAdmin !== 'undefined' && cybersecAdmin.i18n) ? cybersecAdmin.i18n : {};
+            var foundText = i18n.found || 'found';
+            info.textContent = q ? (' ' + found + ' / ' + rows.length + ' ' + foundText) : '';
+        }
     };
 
     // ==================== DASHBOARD WIDGET ====================
@@ -1647,11 +1660,24 @@
                 if (shouldRun) setTimeout(initAll, 50);
             });
             
+            /*
+             * Observe the settings panel, NOT the whole body.
+             *
+             * Watching document.body with subtree:true made the browser walk
+             * every descendant of every inserted node. On the dashboard the log
+             * tables insert hundreds of rows at once, and that walk is where the
+             * sluggishness came from. Number inputs only ever appear on the
+             * settings tab, so the scope is narrowed to the form that holds them.
+             */
+            var spinnerScope = document.getElementById('cybersec-main-settings-form')
+                || document.querySelector('.cybersec-wrap')
+                || document.body;
+
             if (document.body) {
-                observer.observe(document.body, { childList: true, subtree: true });
+                observer.observe(spinnerScope, { childList: true, subtree: true });
             } else {
                 document.addEventListener('DOMContentLoaded', function() {
-                    observer.observe(document.body, { childList: true, subtree: true });
+                    observer.observe(spinnerScope, { childList: true, subtree: true });
                 });
             }
         }
@@ -1807,6 +1833,44 @@
         el.textContent = text.replace(match[0], String(next));
     }
 
+    /**
+     * Rewrites the "Unblock all (N)" label from the temporary-block badge.
+     *
+     * The button carries its own copy of the count, so decrementing the badge
+     * alone left it offering to unblock an IP that had just been removed. The
+     * badge is the single source of truth: it is updated first, then the button
+     * follows it.
+     *
+     * At zero the whole action row is hidden — an "unblock all (0)" control is
+     * meaningless and was the visible symptom of the stale number.
+     *
+     * @return {void}
+     */
+    function syncTempBulkButton() {
+        var badge = document.getElementById('cp-badge-temp');
+        var btn   = document.querySelector('button[name="cybersec_unblock_all_temp"]');
+        if (!badge || !btn) { return; }
+
+        var text  = badge.textContent || '';
+        var match = text.match(/\d+/);
+        var count = match ? parseInt(match[0], 10) : 0;
+
+        if (count <= 0) {
+            var row = btn.closest('.cp-prot-actions');
+            if (row) { row.style.display = 'none'; }
+            return;
+        }
+
+        var label = (btn.getAttribute('data-cp-label') || btn.textContent).replace(/\s+/g, ' ').trim();
+        if (!btn.getAttribute('data-cp-label')) {
+            btn.setAttribute('data-cp-label', label);
+        }
+
+        btn.textContent = /\(\d+\)/.test(label)
+            ? label.replace(/\(\d+\)/, '(' + count + ')')
+            : label + ' (' + count + ')';
+    }
+
     /** Actions that keep the row: blocking an offender adds a new record. */
     var KEEPS_ROW = { block_offender: true, wl_remove: false };
 
@@ -1870,10 +1934,497 @@
             decrement(link.getAttribute('data-cp-kpi'));
             decrement(link.getAttribute('data-cp-extra'));
 
+            /*
+             * The "Unblock all (N)" button carries its own copy of the count and
+             * was never touched, so it kept offering to unblock an IP that had
+             * just been removed. Its label is rewritten from the badge value that
+             * was updated a line above.
+             */
+            if (sub === 'unblock_temp') {
+                syncTempBulkButton();
+            }
+
             reset();
         }).catch(function (error) {
             toast(error.message || t('serverError', 'Server error'), 'error');
             reset();
         });
+    });
+})();
+
+
+/* ====================================================================
+   SAVE WITHOUT A RELOAD
+   --------------------------------------------------------------------
+   The settings form posts normally today: the page reloads, the browser jumps to
+   the top and the reading position is lost. On a screen with 19 cards that is the
+   most noticeable thing about the panel.
+
+   The handler itself is unchanged — the endpoint re-dispatches to it — so there is
+   still one copy of the saving logic.
+   ==================================================================== */
+(function () {
+    var form = document.getElementById('cybersec-main-settings-form');
+    if (!form) return;
+
+    var cfg = window.cybersecAdmin || {};
+    var saving = false;
+
+    function t(key, fallback) {
+        return (cfg.i18n && cfg.i18n[key]) ? cfg.i18n[key] : fallback;
+    }
+
+    function notify(message, kind) {
+        if (typeof window.cpNotify === 'function') {
+            window.cpNotify(message, kind);
+        }
+    }
+
+    /**
+     * The NATIVE Save buttons only — the green ones above and below the form.
+     *
+     * The bar's own button is NOT included: it is painted separately because it
+     * needs a spinner and reserved padding. Mixing the two made the TOP button
+     * light up when the BOTTOM one was pressed.
+     */
+    function saveButtons() {
+        return document.querySelectorAll('[name="cybersec_save_settings"]');
+    }
+
+    /** The button inside the unsaved-changes bar, if the bar exists. */
+    function barSaveButton() {
+        return document.querySelector('.cp-unsaved-bar__save');
+    }
+
+    /**
+     * Replaces the button's WORDING while keeping its icon.
+     *
+     * `textContent = label` destroys everything inside the button, which removed
+     * the floppy-disk SVG permanently on the first save. This touches only the
+     * first non-empty text node, so icons and layout survive.
+     *
+     * @param {HTMLElement} btn
+     * @param {string}      label
+     */
+    function setNativeLabel(btn, label) {
+        if (!btn) return;
+
+        for (var i = 0; i < btn.childNodes.length; i++) {
+            var node = btn.childNodes[i];
+            if (node.nodeType === 3 && node.nodeValue.trim() !== '') {
+                node.nodeValue = ' ' + label;
+                return;
+            }
+        }
+
+        // No text node yet: append one after the existing icon.
+        btn.appendChild(document.createTextNode(' ' + label));
+    }
+
+    /** The native button whose click started the current request. */
+    var lastPressed = null;
+
+    function setState(state, pressed) {
+        /*
+         * The pressed button is remembered for the whole request, not just the
+         * click: the success and failure states arrive from the fetch callback,
+         * long after the click handler returned. Without this the "Saved" label
+         * would have no button to go on and the state would be painted nowhere.
+         */
+        if (pressed !== undefined) {
+            lastPressed = pressed || null;
+        }
+
+        var target = (pressed === undefined) ? lastPressed : (pressed || null);
+        /*
+         * The bar's own button is painted first, because it is the control the
+         * user pressed when saving from the unsaved-changes bar. Its spinner is
+         * absolutely positioned, so it also needs the class that reserves the
+         * left padding.
+         */
+        var barBtn = barSaveButton();
+        if (barBtn) {
+            barBtn.classList.remove('cp-save-idle', 'cp-save-busy', 'cp-save-saved', 'cp-save-failed');
+            barBtn.classList.add('cp-save-' + state);
+
+            if (state === 'busy') {
+                barBtn.setAttribute('aria-disabled', 'true');
+                barBtn.textContent = t('saving', 'Saving…');
+            } else if (state === 'saved') {
+                barBtn.removeAttribute('aria-disabled');
+                barBtn.textContent = t('saved', 'Saved');
+            } else if (state === 'failed') {
+                barBtn.removeAttribute('aria-disabled');
+                barBtn.textContent = t('retry', 'Retry');
+            } else {
+                barBtn.removeAttribute('aria-disabled');
+                barBtn.textContent = t('save', 'Save');
+            }
+        }
+
+        Array.prototype.forEach.call(saveButtons(), function (btn) {
+            /*
+             * The state class goes ONLY on the button that was pressed.
+             *
+             * When `pressed` is null (Enter key, synthetic submit) no native button
+             * gets the class at all: the bar's button already carries the feedback,
+             * and guessing which native button "was meant" is what made the top one
+             * light up when the bottom was clicked.
+             *
+             * On idle every button is reset, so no stale class survives.
+             */
+            var isPressed = target && btn === target;
+
+            if (state === 'idle') {
+                btn.classList.remove('cp-save-idle', 'cp-save-busy', 'cp-save-saved', 'cp-save-failed');
+            } else if (isPressed) {
+                btn.classList.remove('cp-save-idle', 'cp-save-busy', 'cp-save-saved', 'cp-save-failed');
+                btn.classList.add('cp-save-' + state);
+            }
+
+            /*
+             * aria-disabled, never the disabled attribute: WordPress repaints a
+             * disabled primary button grey with a nearly invisible label, so a
+             * working save looked like a broken control.
+             */
+            if (state === 'busy') {
+                btn.setAttribute('aria-disabled', 'true');
+            } else {
+                btn.removeAttribute('aria-disabled');
+            }
+
+            // The original wording is captured once, before any replacement, so
+            // the final restore returns exactly what the markup shipped.
+            if (!btn.getAttribute('data-cp-label')) {
+                btn.setAttribute('data-cp-label', btn.textContent.replace(/\s+/g, ' ').trim());
+            }
+            var label = btn.getAttribute('data-cp-label');
+
+            if (state === 'busy') {
+                setNativeLabel(btn, t('saving', 'Saving…'));
+            } else if (state === 'saved') {
+                setNativeLabel(btn, t('saved', 'Saved'));
+            } else if (state === 'failed') {
+                setNativeLabel(btn, t('retry', 'Retry'));
+            } else {
+                setNativeLabel(btn, label);
+            }
+        });
+    }
+
+    function redrawScore(score) {
+        if (!score) return;
+
+        var value = document.getElementById('cp-score-value');
+        if (value && typeof score.score === 'number') {
+            value.textContent = String(score.score);
+        }
+
+        var grade = document.getElementById('cp-score-grade');
+        if (grade) {
+            if (score.letter) { grade.textContent = score.letter; }
+            if (score.color) { grade.style.color = score.color; }
+        }
+
+        var label = document.getElementById('cp-score-label');
+        if (label && score.label) {
+            label.textContent = score.label;
+        }
+    }
+
+    /*
+     * Both native Save buttons enter the busy state on the CLICK, not on the
+     * submit.
+     *
+     * Between the press and the submit event the browser serialises the whole
+     * form; on a screen with 19 cards that is long enough for the button to look
+     * inert while the request is already on its way. Setting the state here means
+     * the spinner is painted by the first frame after the press, which is what
+     * the PRO build does.
+     *
+     * The icon survives because setNativeLabel rewrites only the text node.
+     */
+    Array.prototype.forEach.call(saveButtons(), function (btn) {
+        btn.addEventListener('click', function () {
+            if (saving) return;
+            // Pass THIS button, so only the one that was pressed is painted.
+            setState('busy', btn);
+        });
+    });
+
+    /*
+     * The form is intercepted on submit, so the Enter key, the top button and the
+     * bottom button all take the same path — the top one lives outside the form and
+     * reaches it through form="...", which fires the same submit event.
+     */
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        if (saving) return;
+        saving = true;
+
+        /*
+         * The click handler has already entered the busy state for the button that
+         * was pressed. Reaching here without a pressed button (Enter key, or a
+         * synthetic submit) means there is no single control to attribute the
+         * spinner to, so the bar's button carries it and the native buttons only
+         * change their labels.
+         *
+         * Passing `pressed` explicitly is what keeps the top button from lighting
+         * up when the bottom one was clicked.
+         */
+        setState('busy', null);
+
+        var data = new FormData(form);
+        data.append('action', 'cyberpulse_save_settings');
+        data.append('cybersec_ajax_nonce', cfg.nonce || '');
+
+        fetch(cfg.ajaxurl, {
+            method: 'POST',
+            body: data,
+            credentials: 'same-origin'
+        })
+            .then(function (r) { return r.json(); })
+            .then(function (resp) {
+                saving = false;
+
+                if (!resp || !resp.success) {
+                    setState('failed');
+                    notify((resp && resp.data && resp.data.message)
+                        ? resp.data.message
+                        : t('saveFailed', 'Could not save'), 'error');
+                    return;
+                }
+
+                setState('saved');
+                redrawScore(resp.data && resp.data.score);
+
+                /*
+                 * Tell the unsaved-changes bar that the form now matches what the
+                 * server holds. Emitted as an event so the two closures stay
+                 * independent — reaching into the other module's state would make
+                 * either one impossible to change alone.
+                 */
+                document.dispatchEvent(new CustomEvent('cp:saved'));
+
+                if (resp.data && resp.data.message) {
+                    notify(resp.data.message, 'success');
+                }
+
+                // The language change needs a real reload: every string is already
+                // rendered in the old language.
+                if (resp.data && resp.data.reload && resp.data.reload_url) {
+                    window.location.href = resp.data.reload_url;
+                    return;
+                }
+
+                setTimeout(function () { setState('idle'); }, 1600);
+            })
+            .catch(function () {
+                saving = false;
+                setState('failed');
+                notify(t('saveFailed', 'Could not save'), 'error');
+            });
+    });
+})();
+
+/* ====================================================================
+   NOTIFICATIONS
+   --------------------------------------------------------------------
+   FREE had no way to tell the administrator that a save succeeded or failed —
+   its AJAX callbacks logged to the console, which nobody reads. A failed save
+   therefore looked identical to a successful one.
+   ==================================================================== */
+window.cpNotify = function (message, type) {
+    if (!message) return;
+
+    type = type || 'info';
+
+    var host = document.getElementById('cp-toast-host');
+    if (!host) {
+        host = document.createElement('div');
+        host.id = 'cp-toast-host';
+        host.className = 'cp-toast-host';
+        host.setAttribute('role', 'status');
+        host.setAttribute('aria-live', 'polite');
+        host.setAttribute('aria-atomic', 'false');
+        document.body.appendChild(host);
+    }
+
+    var toast = document.createElement('div');
+    toast.className = 'cp-toast cp-toast--' + type;
+    toast.textContent = String(message);
+    host.appendChild(toast);
+
+    // One frame later so the transition has a starting point to animate from;
+    // setting the class in the same tick makes the toast appear already visible.
+    requestAnimationFrame(function () { toast.classList.add('is-visible'); });
+
+    var delay = type === 'error' ? 6000 : 3500;
+    setTimeout(function () {
+        toast.classList.remove('is-visible');
+        setTimeout(function () { toast.remove(); }, 250);
+    }, delay);
+};
+
+/* ====================================================================
+   UNSAVED-CHANGES BAR
+   --------------------------------------------------------------------
+   Saving is a decision, not a reflex: the administrator often changes one switch
+   and wants to confirm the rest first. Without a visible marker it is easy to
+   navigate away and lose the edit silently.
+
+   The bar appears the moment a field differs from the state the page loaded with,
+   and disappears again if the field is set back — which a plain "on input, show"
+   flag cannot do.
+   ==================================================================== */
+(function () {
+    var form = document.getElementById('cybersec-main-settings-form');
+    if (!form) return;
+
+    var cfg = window.cybersecAdmin || {};
+
+    function t(key, fallback) {
+        return (cfg.i18n && cfg.i18n[key]) ? cfg.i18n[key] : fallback;
+    }
+
+    /* ---------- Markup ---------- */
+
+    var bar = document.createElement('div');
+    bar.className = 'cp-unsaved-bar';
+    bar.setAttribute('role', 'status');
+    bar.setAttribute('aria-live', 'polite');
+
+    /*
+     * Same structure as PRO: the text, then an actions wrapper holding both
+     * buttons. The wrapper is what keeps the two buttons grouped and evenly
+     * spaced — appending them straight to the bar made them inherit the bar's
+     * 14px gap instead of the tighter 8px the pair needs, so they read as three
+     * separate items rather than a label with two actions.
+     */
+    var text = document.createElement('span');
+    text.className = 'cp-unsaved-bar__text';
+    text.textContent = t('unsaved', 'Unsaved changes');
+
+    var actions = document.createElement('span');
+    actions.className = 'cp-unsaved-bar__actions';
+
+    var save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'cp-unsaved-bar__save';
+    save.textContent = t('save', 'Save');
+
+    var discard = document.createElement('button');
+    discard.type = 'button';
+    discard.className = 'cp-unsaved-bar__discard';
+    discard.textContent = t('discard', 'Discard');
+
+    actions.appendChild(discard);
+    actions.appendChild(save);
+
+    bar.appendChild(text);
+    bar.appendChild(actions);
+    document.body.appendChild(bar);
+
+    /* ---------- Dirty tracking ---------- */
+
+    function serialize() {
+        var parts = [];
+        var fields = form.querySelectorAll('input, select, textarea');
+
+        for (var i = 0; i < fields.length; i++) {
+            var f = fields[i];
+            if (!f.name) continue;
+
+            if (f.type === 'checkbox' || f.type === 'radio') {
+                parts.push(f.name + '=' + (f.checked ? '1' : '0'));
+            } else if (f.tagName === 'SELECT' && f.multiple) {
+                var picked = [];
+                for (var j = 0; j < f.options.length; j++) {
+                    if (f.options[j].selected) picked.push(f.options[j].value);
+                }
+                parts.push(f.name + '=' + picked.join('|'));
+            } else {
+                parts.push(f.name + '=' + f.value);
+            }
+        }
+
+        return parts.join('\u0001');
+    }
+
+    var dirty = false;
+    var baseline = serialize();
+
+    function setDirty(state) {
+        dirty = state;
+        bar.classList.toggle('is-visible', state);
+    }
+
+    // Compared in BOTH directions, so undoing an edit clears the bar again.
+    function syncDirty() {
+        setDirty(serialize() !== baseline);
+    }
+
+    form.addEventListener('input', syncDirty);
+    form.addEventListener('change', syncDirty);
+
+    /* ---------- Actions ---------- */
+
+    // Save reuses the form's own submit handler, so there is still one save path.
+    save.addEventListener('click', function () {
+        if (!dirty) return;
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+    });
+
+    // Discard restores every field to the loaded state, then clears the bar.
+    discard.addEventListener('click', function () {
+        var fields = form.querySelectorAll('input, select, textarea');
+        var snapshot = baseline.split('\u0001');
+        var values = {};
+
+        for (var i = 0; i < snapshot.length; i++) {
+            var eq = snapshot[i].indexOf('=');
+            if (eq === -1) continue;
+            var name = snapshot[i].slice(0, eq);
+            // First occurrence wins for radio groups.
+            if (!(name in values)) {
+                values[name] = snapshot[i].slice(eq + 1);
+            }
+        }
+
+        for (var k = 0; k < fields.length; k++) {
+            var f = fields[k];
+            if (!f.name || !(f.name in values)) continue;
+
+            if (f.type === 'checkbox' || f.type === 'radio') {
+                f.checked = values[f.name] === '1';
+            } else {
+                f.value = values[f.name];
+            }
+        }
+
+        setDirty(false);
+    });
+
+    /*
+     * A successful save re-baselines the form: the fields are now what the server
+     * holds, so nothing is unsaved. The AJAX handler announces this with a custom
+     * event rather than reaching into this closure.
+     */
+    document.addEventListener('cp:saved', function () {
+        baseline = serialize();
+        setDirty(false);
+    });
+
+    // Leaving with unsaved changes is exactly the silent loss this bar prevents.
+    window.addEventListener('beforeunload', function (e) {
+        if (!dirty) return;
+        e.preventDefault();
+        e.returnValue = '';
+        return '';
     });
 })();
