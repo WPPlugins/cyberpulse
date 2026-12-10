@@ -315,7 +315,7 @@ define('CYBERSEC_PERMABAN_LADDER_HITS', 3);
 define('CYBERSEC_SUBNET_ESCALATION_IPS', 3);
 define('CYBERSEC_PERMABAN_LADDER_OPTION', 'cybersec_permaban_ladder');
 define('CYBERSEC_PERMABAN_MIGRATION_OPTION', 'cybersec_permaban_migrated');
-define('CYBERSEC_VERSION', '5.9.2.1');
+define('CYBERSEC_VERSION', '5.9.2.2');
 
 /**
  * Schema revision of the temporary-block table. Bump to re-run dbDelta().
@@ -551,6 +551,49 @@ function cybersec_set_cookie($name, $value, $expires) {
         'httponly' => true,
         'samesite' => 'Lax',
     ));
+}
+
+/**
+ * Generates an HMAC-signed token for the `cybersec_visited` cookie bound to the
+ * visitor IP and UTC day so stateless scrapers cannot forge `Cookie: cybersec_visited=1`.
+ *
+ * @param string $ip
+ * @param string $day_offset Optional 'today' or 'yesterday'.
+ * @return string
+ */
+function cybersec_visited_cookie_token($ip, $day_offset = 'today') {
+    $ts  = ($day_offset === 'yesterday') ? (time() - 86400) : time();
+    $day = gmdate('Y-m-d', $ts);
+    return substr(hash_hmac('sha256', $ip . '|' . $day . '|cybersec_visited', wp_salt('nonce')), 0, 24);
+}
+
+/**
+ * Sets the HMAC-signed `cybersec_visited` cookie for 24 hours.
+ *
+ * @param string $ip
+ * @return bool
+ */
+function cybersec_set_visited_cookie($ip) {
+    return cybersec_set_cookie('cybersec_visited', cybersec_visited_cookie_token($ip, 'today'), time() + 86400);
+}
+
+/**
+ * Verifies that the client returned a genuine HMAC-signed `cybersec_visited` cookie
+ * issued by this site within the last 24–48 hours.
+ *
+ * @param string $ip
+ * @return bool
+ */
+function cybersec_has_valid_visited_cookie($ip) {
+    if (empty($_COOKIE['cybersec_visited'])) {
+        return false;
+    }
+    $val = sanitize_text_field(wp_unslash($_COOKIE['cybersec_visited']));
+    if (strlen($val) !== 24) {
+        return false;
+    }
+    return hash_equals(cybersec_visited_cookie_token($ip, 'today'), $val)
+        || hash_equals(cybersec_visited_cookie_token($ip, 'yesterday'), $val);
 }
 
 /**
@@ -5106,7 +5149,7 @@ function cybersec_tb_write($ip, $expires, $reason = '', $country = '') {
          ON DUPLICATE KEY UPDATE
             expires = GREATEST(expires, VALUES(expires)),
             country = VALUES(country),
-            reason  = VALUES(reason)",
+            reason  = IF(VALUES(reason) <> '', VALUES(reason), reason)",
         (string) $ip,
         (int) $expires,
         (string) $country,
@@ -5574,7 +5617,7 @@ function cybersec_mark_edge_dirty() {
     }
 }
 
-function cybersec_add_temp_block($target, $seconds = null) {
+function cybersec_add_temp_block($target, $seconds = null, $reason = '') {
     $target = (string) $target;
 
     if ($target === '') {
@@ -5610,7 +5653,7 @@ function cybersec_add_temp_block($target, $seconds = null) {
 
     // The table goes first: one row per address means a concurrent writer
     // cannot overwrite this block, which was the whole point of the move.
-    $stored_table = cybersec_tb_write($target, $expires, '', $country);
+    $stored_table = cybersec_tb_write($target, $expires, (string) $reason, $country);
 
     // Mirror into the option for rollback and for hosts where the table could
     // not be created. Best-effort: the table row already enforces the block.
@@ -5628,6 +5671,7 @@ function cybersec_add_temp_block($target, $seconds = null) {
     $tb[$target] = array(
         'expires' => max($expires, $existing),
         'country' => $country,
+        'reason'  => (string) $reason,
     );
 
     $ok = update_option(CYBERSEC_TEMP_BLOCKS_OPTION, $tb);
@@ -7025,7 +7069,7 @@ function cybersec_ban_and_log($ip, $reason, $permanent = true) {
     }
 
     if (cybersec_get_auto_unblock_minutes() > 0) {
-        cybersec_add_temp_block($ip);
+        cybersec_add_temp_block($ip, null, $reason);
     }
 
     return 'temp';
@@ -7098,8 +7142,22 @@ function cybersec_check_user_agent_anomalies(){
     $ip = cybersec_get_visitor_ip();
     if (cybersec_is_server_ip($ip)) return false;
 
-    $safe_ua_re = '/(Googlebot|Google-InspectionTool|Storebot-Google|APIs-Google|AdsBot-Google|Mediapartners-Google|GoogleOther|Google-Read-Aloud|Google-Safety|Google-Apps-Script|GoogleProducer|Google-Site-Verification|Bingbot|BingPreview|msnbot|adidxbot|MicrosoftPreview|YandexBot|YandexMobileBot|YandexWebmaster|YandexMetrika|YandexImages|YandexVideo|YandexMedia|YandexNews|YandexBlogs|YandexDirect|YandexMarket|YandexAccessibilityBot|YandexScreenshot|YandexAddurl|YandexFavicons|YandexCatalog|YandexVertis|YandexCalendar|YandexTurbo|YandexTracker|YandexSearch|YandexMobileScreenShotBot|YandexRenderResourcesBot|YaDirectFetcher|DuckDuckBot|DuckAssistBot|Applebot|Baiduspider|Baiduspider-render|Sogou web spider|PetalBot|SeznamBot|Qwantify|NaverBot|Daumoa|Yahoo! Slurp|Exabot|ia_archiver|Teoma|Gigabot|MSNBot|facebookexternalhit|facebookcatalog|meta-webindexer|meta-externalagent|meta-externalfetcher|FacebookBot|Twitterbot|LinkedInBot|TelegramBot|Discordbot|Slackbot|WhatsApp|Viber|SkypeUriPreview|vkShare|VKShare|FeedBurner|Feedspot|Feedly|Inoreader|NewsBlur|Feedbin|The Old Reader|UptimeRobot|Uptime Kuma|Pingdom|Site24x7|StatusCake|GTmetrix|PageSpeed|Lighthouse|NewRelic|Datadog|Better Uptime|Freshping|Montastic)/i';
+    $safe_ua_re = '/(Googlebot|Google-InspectionTool|Storebot-Google|APIs-Google|AdsBot-Google|Mediapartners-Google|GoogleOther|Google-Read-Aloud|Google-Safety|Google-Apps-Script|GoogleProducer|Google-Site-Verification|Bingbot|BingPreview|msnbot|adidxbot|MicrosoftPreview|YandexBot|YandexMobileBot|YandexWebmaster|YandexMetrika|YandexImages|YandexVideo|YandexMedia|YandexNews|YandexBlogs|YandexDirect|YandexMarket|YandexAccessibilityBot|YandexScreenshot|YandexAddurl|YandexFavicons|YandexCatalog|YandexVertis|YandexCalendar|YandexTurbo|YandexTracker|YandexSearch|YandexMobileScreenShotBot|YandexRenderResourcesBot|YaDirectFetcher|DuckDuckBot|DuckAssistBot|Applebot|Baiduspider|Baiduspider-render|Sogou web spider|PetalBot|SeznamBot|Qwantify|NaverBot|Daumoa|Yahoo! Slurp|Exabot|ia_archiver|Teoma|Gigabot|MSNBot|facebookexternalhit|facebookcatalog|meta-webindexer|meta-externalagent|meta-externalfetcher|FacebookBot|Twitterbot|LinkedInBot|TelegramBot|Discordbot|Slackbot|WhatsApp|Viber|SkypeUriPreview|vkShare|VKShare|UptimeRobot|Uptime Kuma|Pingdom|Site24x7|StatusCake|GTmetrix|PageSpeed|Lighthouse|NewRelic|Datadog|Better Uptime|Freshping|Montastic)/i';
     if (preg_match($safe_ua_re, $ua)) {
+        return false;
+    }
+
+    // RSS feed readers (Feedly, Inoreader, NewsBlur, Feedbin, Feedspot, FeedBurner)
+    // are exempt ONLY when fetching an actual RSS/XML feed endpoint. If a datacenter
+    // scraper spoofs "Feedly/1.0" to harvest full HTML article pages, it is caught!
+    if (preg_match('/(FeedBurner|Feedspot|Feedly|Inoreader|NewsBlur|Feedbin|The Old Reader)/i', $ua)) {
+        $req_uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '';
+        if (stripos($req_uri, '/feed') !== false || stripos($req_uri, 'rss') !== false || stripos($req_uri, '.xml') !== false) {
+            return false;
+        }
+        if (cybersec_is_datacenter_ip($ip)) {
+            return true;
+        }
         return false;
     }
 
@@ -8033,7 +8091,7 @@ function cybersec_check_brute_force(){
             $reason = cybersec_translate('Login page scanner') . ': ' . $scanner_count . ' GET /wp-login.php in 5 min';
 
             cybersec_increment_stat('blocked');
-            cybersec_add_temp_block($ip, 30 * MINUTE_IN_SECONDS);
+            cybersec_add_temp_block($ip, 30 * MINUTE_IN_SECONDS, $reason);
             cybersec_log_blocked_bot($ip, $reason);
             cybersec_show_block_page($ip, cybersec_translate('Too many login page requests. Access denied.'));
             exit;
@@ -8226,9 +8284,16 @@ function cybersec_safe_referer_check($ip, $mp) {
     $is_homepage = ($mp === '' || $mp === '/' || strpos($mp, 'https://') === 0); 
     if ($is_homepage) return false;
     
+    $has_valid_cookie = cybersec_has_valid_visited_cookie($ip);
+
     if (!empty($referer)) { 
         $site_host = wp_parse_url(get_site_url(), PHP_URL_HOST); 
-        if (stripos($referer, $site_host) !== false) return false; 
+        if (stripos($referer, $site_host) !== false) {
+            if ($has_valid_cookie || !cybersec_is_datacenter_ip($ip)) {
+                return false;
+            }
+            return cybersec_translate('Forged internal Referer from hosting provider without session cookie');
+        }
     }
     
     $rs = cybersec_get_referer_settings(); 
@@ -8239,7 +8304,7 @@ function cybersec_safe_referer_check($ip, $mp) {
         if (stripos($ua, $pattern) !== false) return false; 
     }
     
-    if (isset($_COOKIE['cybersec_visited'])) {
+    if ($has_valid_cookie) {
         $request_key = 'cybersec_rate_' . $ip; 
         $requests = wp_cache_get($request_key, 'cybersec_rate');
         if ($requests === false) {
@@ -8291,7 +8356,7 @@ function cybersec_safe_referer_check($ip, $mp) {
         return false;
     }
     
-    cybersec_set_cookie('cybersec_visited', '1', time() + 86400);
+    cybersec_set_visited_cookie($ip);
     
     $offenders = get_option(CYBERSEC_REPEAT_OPTION, array()); 
     $ip_history = isset($offenders[$ip]) ? $offenders[$ip]['count'] : 0; 
@@ -10379,8 +10444,8 @@ function cybersec_check_all(){
                 $offenders = get_option(CYBERSEC_REPEAT_OPTION, array());
                 $history = isset($offenders[$ip]) ? $offenders[$ip]['count'] : 0;
                 if($history < 2){
-                    if(!isset($_COOKIE['cybersec_visited'])){
-                        cybersec_set_cookie('cybersec_visited', '1', time() + 86400);
+                    if(!cybersec_has_valid_visited_cookie($ip)){
+                        cybersec_set_visited_cookie($ip);
                     }
                     cybersec_increment_stat('allowed');
                     cybersec_log_allowed_bot($ip);
@@ -10611,11 +10676,132 @@ function cybersec_frontend_rules() {
     return array(
         'cybersec_hide_wordpress',
         'cybersec_check_request_flood',
+        'cybersec_check_site_walk',
         'cybersec_check_all',
         'cybersec_hide_plugins_themes',
         'cybersec_404_detection',
         'cybersec_rate_limiting',
     );
+}
+
+/**
+ * Detects automated site walks and full-text RSS scrapers from hosting/datacenter IPs.
+ *
+ * Ported from CyberPulse PRO:
+ *   1. Records when a datacenter IP fetches `/feed/` and blocks it if it immediately
+ *      requests a full HTML article without a valid HMAC `cybersec_visited` cookie.
+ *   2. Blocks datacenter clients pretending to be browsers that walk >= 3 distinct
+ *      HTML pages without returning the HMAC session cookie (or >= 15 pages with it).
+ *
+ * @return void
+ */
+function cybersec_check_site_walk() {
+    if (is_admin() || wp_doing_ajax() || wp_doing_cron()) return;
+    if (defined('REST_REQUEST') && REST_REQUEST) return;
+    if (defined('WP_CLI') && WP_CLI) return;
+
+    $uri = isset($_SERVER['REQUEST_URI'])
+        ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI']))
+        : '';
+
+    $asset_exts = array(
+        '.css', '.js', '.json', '.xml', '.txt', '.map',
+        '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif', '.ico', '.bmp',
+        '.woff', '.woff2', '.ttf', '.otf', '.eot',
+        '.mp4', '.mp3', '.webm', '.wav', '.ogg', '.pdf', '.zip',
+    );
+    $path = strtolower((string) wp_parse_url($uri, PHP_URL_PATH));
+    foreach ($asset_exts as $ext) {
+        if (substr($path, -strlen($ext)) === $ext) return;
+    }
+
+    if (strpos($path, '/wp-json') === 0 || strpos($path, '/wp-admin') === 0
+        || strpos($path, '/wp-login.php') === 0 || strpos($path, '/wp-cron.php') === 0
+        || strpos($path, '/sitemap') !== false) {
+        return;
+    }
+
+    $ip = cybersec_get_visitor_ip();
+
+    if (strpos($path, '/feed') !== false) {
+        if (cybersec_is_datacenter_ip($ip) && !cybersec_is_whitelisted($ip) && !cybersec_is_admin_ip($ip)) {
+            set_transient('cybersec_feed_fetch_' . md5($ip), time(), 180);
+        }
+        return;
+    }
+
+    if (cybersec_is_server_ip($ip)) return;
+    if (cybersec_is_whitelisted($ip)) return;
+    if (cybersec_is_admin_ip($ip)) return;
+    if (cybersec_is_search_engine_subnet($ip)) return;
+
+    $ua = isset($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '';
+
+    // TRAP 1: RSS FEED -> FULL-TEXT ARTICLE SCRAPER FROM DATACENTER
+    $has_valid_cookie = cybersec_has_valid_visited_cookie($ip);
+    if (!$has_valid_cookie && cybersec_is_datacenter_ip($ip)) {
+        $feed_time = get_transient('cybersec_feed_fetch_' . md5($ip));
+        if ($feed_time !== false) {
+            $reason = cybersec_translate('Full-text RSS scraper from hosting provider (feed -> article without session cookie)');
+            delete_transient('cybersec_feed_fetch_' . md5($ip));
+            cybersec_increment_stat('blocked');
+            cybersec_ban_ip_via_ladder($ip, $reason);
+            cybersec_show_block_page($ip, cybersec_translate('Automated content scraping detected. Access denied.'));
+            exit;
+        }
+    }
+
+    $declared = array(
+        'Googlebot', 'YandexBot', 'Bingbot', 'Baiduspider', 'DuckDuckBot', 'Applebot',
+        'PetalBot', 'SeznamBot', 'Qwantify', 'crawler', 'Crawler', 'spider', 'Spider',
+        'bot/', 'Bot/', 'fetcher', 'Fetcher', 'feedfetcher', 'FeedFetcher',
+    );
+    foreach ($declared as $marker) {
+        if (stripos($ua, $marker) !== false) return;
+    }
+
+    $key = 'cybersec_walk_' . md5($ip);
+    $data = get_transient($key);
+    $window = 300;
+
+    if (!is_array($data) || !isset($data['first']) || !is_array($data['paths'])) {
+        $data = array('first' => time(), 'paths' => array(), 'assets' => 0);
+    }
+
+    if (time() - (int) $data['first'] > $window) {
+        $data = array('first' => time(), 'paths' => array(), 'assets' => 0);
+    }
+
+    if ($path !== '' && !isset($data['paths'][$path])) {
+        $data['paths'][$path] = 1;
+        if (count($data['paths']) > 200) {
+            $data['paths'] = array_slice($data['paths'], -200, null, true);
+        }
+    }
+
+    set_transient($key, $data, $window);
+
+    if (!cybersec_is_datacenter_ip($ip)) {
+        return;
+    }
+
+    // TRAP 2: COOKIELESS DATACENTER BROWSER WALK (3 pages without cookie vs 15 with cookie)
+    $threshold_walk = $has_valid_cookie ? 15 : 3;
+
+    if (count($data['paths']) < $threshold_walk) {
+        return;
+    }
+
+    $elapsed = max(1, time() - (int) $data['first']);
+    $reason = cybersec_translate('Site walk from hosting provider')
+        . ': ' . count($data['paths']) . ' ' . cybersec_translate('pages in')
+        . ' ' . $elapsed . 's';
+
+    delete_transient($key);
+    cybersec_increment_stat('blocked');
+    cybersec_ban_ip_via_ladder($ip, $reason);
+    cybersec_show_block_page($ip, cybersec_translate('Automated browsing detected. Access denied.'));
+    exit;
 }
 
 /**
@@ -13089,7 +13275,7 @@ function cybersec_rate_limiting(){
         
         // Legacy scalar write replaced: cybersec_add_temp_block() stores the
         // canonical array shape and serialises concurrent writers.
-        cybersec_add_temp_block($ip);
+        cybersec_add_temp_block($ip, null, 'Rate limit');
         cybersec_show_block_page($ip, cybersec_translate("Too many requests. Limit") . ": {$mr} " . cybersec_translate('per') . " {$w} " . cybersec_translate('sec') . ".");
         exit; 
     } 
@@ -13707,7 +13893,7 @@ function cybersec_404_detection() {
             $mn = 30;
         }
 
-        cybersec_add_temp_block($ip, $mn * 60);
+        cybersec_add_temp_block($ip, $mn * 60, '404 scanning');
         cybersec_increment_stat('blocked');
         cybersec_log_blocked_bot(
             $ip,

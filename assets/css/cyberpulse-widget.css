@@ -223,3 +223,55 @@
     display: none !important;
     content: none !important;
 }
+
+/* ==================== CYBERPULSE WIDGET POLISH ==================== */
+.cs-dash-stat-num {
+    font-family: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace !important;
+    font-variant-numeric: tabular-nums !important;
+    letter-spacing: -0.02em !important;
+}
+
+.cs-dash-score-letter {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 50% !important;
+    background: rgba(0, 224, 72, 0.1) !important;
+    border: 2px solid rgba(0, 224, 72, 0.35) !important;
+    font-size: 1.35rem !important;
+    font-family: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace !important;
+    box-shadow: 0 0 12px rgba(0, 224, 72, 0.15) !important;
+    flex-shrink: 0 !important;
+}
+
+.cs-dash-footer a {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 6px 16px !important;
+    border-radius: 6px !important;
+    background: rgba(0, 138, 53, 0.08) !important;
+    border: 1px solid rgba(0, 138, 53, 0.25) !important;
+    transition: all 0.18s ease !important;
+}
+
+.cs-dash-footer a:hover {
+    background: #00a040 !important;
+    color: #ffffff !important;
+    border-color: #00a040 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    .cs-dash-footer a {
+        background: rgba(0, 224, 72, 0.1) !important;
+        border-color: rgba(0, 224, 72, 0.3) !important;
+    }
+    .cs-dash-footer a:hover {
+        background: #00e048 !important;
+        color: #0f1117 !important;
+        border-color: #00e048 !important;
+    }
+}

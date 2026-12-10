@@ -107,6 +107,7 @@ function cybersec_get_security_score() {
         'score' => $score,
         'grade' => cybersec_get_score_grade($score),
         'issues' => $issues,
+        'nothing_found' => cybersec_translate('Nothing found'),
     );
 
     set_transient($cache_key, $result, 5 * MINUTE_IN_SECONDS);

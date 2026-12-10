@@ -105,6 +105,7 @@ function cybersec_enqueue_admin_assets($hook) {
             'logCopied' => cybersec_translate('Entire log copied'),
             'chars' => cybersec_translate('chars'),
             'nothingFound' => cybersec_translate('Nothing found'),
+            'nothing_found' => cybersec_translate('Nothing found'),
             'of' => cybersec_translate('of'),
             'back' => cybersec_translate('Back'),
             'forward' => cybersec_translate('Forward'),
@@ -526,7 +527,7 @@ function cybersec_admin_page(){
     }
 
     // Add a page slug to the tracking list.
-    if(isset($_POST['cybersec_add_page']) && wp_verify_nonce($cp_nonce,'cybersec_action')){ $ns=cybersec_normalize_slug(isset($_POST['cybersec_page_slug']) ? sanitize_text_field(wp_unslash($_POST['cybersec_page_slug'])) : ''); if(!empty($ns) && !in_array($ns,$tr, true)){ $tr[]=$ns; update_option(CYBERSEC_PAGES_OPTION,$tr); } else{ echo'<div class="notice notice-error" id="page-added-error"><p><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="#ff4040" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>' . esc_html(cybersec_translate('Already tracked or empty.')) . '</p></div>'; }
+    if(isset($_POST['cybersec_add_page']) && wp_verify_nonce($cp_nonce,'cybersec_action')){ $ns=cybersec_normalize_slug(isset($_POST['cybersec_page_slug']) ? sanitize_text_field(wp_unslash($_POST['cybersec_page_slug'])) : ''); if(!empty($ns) && !in_array($ns,$tr, true)){ $tr[]=$ns; update_option(CYBERSEC_PAGES_OPTION,$tr); } else{ echo'<div class="notice notice-error" id="page-added-error"><p><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="#ff4040" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>' . esc_html(cybersec_translate('Already tracked or empty.')) . '</p></div>'; }
         $active_tab = 'dashboard'; }
 
     // Remove a page from the tracking list.
@@ -686,11 +687,11 @@ function cybersec_admin_page(){
     <?php endif; ?>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
     <h1 style="margin-bottom:0;">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" class="cybersec-logo" style="vertical-align:middle;position:relative;top:-1px;">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="34" height="34" class="cybersec-logo">
             <path d="M 18.0,4.5 C 10.9,4.5 6.8,6.8 6.8,10.4 C 7.0,25.8 16.0,30.9 18.0,32.3 C 20.0,30.9 29.0,25.8 29.2,10.4 C 29.2,6.8 25.1,4.5 18.0,4.5 Z" fill="none" stroke="var(--sw-accent, #00e048)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path fill="none" stroke="var(--sw-accent, #00e048)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M 9.0,18.0 L 13.2,18.0 L 15.0,14.0 L 18.0,23.6 L 21.0,10.0 L 22.8,18.0 L 27.0,18.0"/>
-        </svg>
-        CyberPulse <span class="sw-version-badge">v<?php echo esc_html(CYBERSEC_VERSION); ?> • Heartbeat of Security</span>
+            <path class="cp-ecg-base" fill="none" stroke="var(--sw-accent, #00e048)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M 9.0,18.0 L 13.2,18.0 L 15.0,14.0 L 18.0,23.6 L 21.0,10.0 L 22.8,18.0 L 27.0,18.0"/>
+            <path class="cp-ecg-runner" pathLength="100" fill="none" stroke="#6eff9e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M 9.0,18.0 L 13.2,18.0 L 15.0,14.0 L 18.0,23.6 L 21.0,10.0 L 22.8,18.0 L 27.0,18.0"/>
+        </svg>CyberPulse <span class="sw-version-badge">v<?php echo esc_html(CYBERSEC_VERSION); ?> • Heartbeat of Security</span>
     </h1>
     <?php $is_light_theme = isset($_COOKIE['cybersec_theme']) && $_COOKIE['cybersec_theme'] === 'light'; ?>
     <label class="sw-power-toggle" title="<?php echo esc_attr(cybersec_translate('Toggle theme')); ?>">
@@ -790,7 +791,7 @@ $score_tooltip = implode("\n", $tooltip_lines);
 
         <!-- Blocked -->
         <a href="#" class="cp-kpi cp-kpi--danger cp-has-tooltip cp-tooltip-bottom" onclick="cybersecNavigateTo('dashboard', 'sw-blocked-section'); return false;" data-tooltip="<?php echo esc_attr(cybersec_translate('Blocked requests today') . ': ' . (int)$dy['blocked'] . "\n\n" . cybersec_translate('Total number of malicious requests blocked by the firewall today.') . "\n\n→ " . cybersec_translate('Click to view log')); ?>">
-            <div class="cp-kpi__value"><?php echo (int)$dy['blocked']; ?></div>
+            <div class="cp-kpi__value" id="cp-kpi-blocked-value"><?php echo (int)$dy['blocked']; ?></div>
             <div class="cp-kpi__label"><?php echo esc_html(cybersec_translate('Blocked')); ?></div>
             <div class="cp-kpi__hint"><?php echo esc_html(cybersec_translate('today')); ?></div>
         </a>
@@ -850,51 +851,58 @@ $score_tooltip = implode("\n", $tooltip_lines);
         <form method="post" style="margin:0;" onsubmit="window.location.hash = 'tab-dashboard'; return confirm('<?php echo esc_js(cybersec_translate('Reset statistics and clear ALL logs?')); ?>');">
             <?php wp_nonce_field('cybersec_action','cybersec_nonce'); ?>
             <button type="submit" name="cybersec_reset_stats" class="button button-small" style="display:inline-flex;align-items:center;gap:4px;">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
                     <path d="M2,4 L5,4 L6.5,2.5 L9.5,2.5 L11,4 L14,4"/>
                     <path d="M3.5,4.5 L4,13 C4,13.5 4.5,14 5,14 L11,14 C11.5,14 12,13.5 12,13 L12.5,4.5"/>
                     <line x1="7" y1="7" x2="7" y2="11.5"/>
                     <line x1="9" y1="7" x2="9" y2="11.5"/>
-                </svg>
-                <?php echo esc_html(cybersec_translate('Reset All')); ?>
+                </svg><?php echo esc_html(cybersec_translate('Reset All')); ?>
             </button>
         </form>
     </div>
 
     <!-- Test results (hidden container) -->
     <div id="sw-test-results" style="display:none;margin-top:16px;padding-top:14px;border-top:2px solid var(--sw-border-light);">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
             <span style="font-size:0.8rem;font-weight:700;" id="sw-test-summary" role="status" aria-live="polite"></span>
             <button type="button" class="button button-small js-close-test-results cp-close-red" style="display:inline-flex;align-items:center;gap:4px;">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
                     <line x1="18" y1="6" x2="6" y2="18"/>
                     <line x1="6" y1="6" x2="18" y2="18"/>
-                </svg>
-                <?php echo esc_html(cybersec_translate('Close')); ?>
+                </svg><?php echo esc_html(cybersec_translate('Close')); ?>
             </button>
         </div>
+        <div class="cp-fs-progress" id="sw-test-progress-wrap" style="display:none;margin-bottom:12px;"><span id="sw-test-progress-bar" style="width:0%;"></span></div>
         <div id="sw-test-list"></div>
     </div>
 
     <div id="sw-test-empty" style="display:none;"></div>
 
     <!-- Hourly chart -->
-    <?php if ($total_hourly > 0): ?>
-    <div style="margin-top:14px;padding-top:14px;border-top:2px solid var(--sw-border-light);">
-        <div style="display:flex;align-items:flex-end;gap:2px;height:44px;margin-bottom:6px;">
+    <?php
+    $current_hour_num = (int) current_time('G');
+    if ($total_hourly > 0): ?>
+    <div class="cp-chart-box">
+        <div class="cp-chart-bars">
             <?php foreach ($hourly_data as $h => $val):
-                $height = round(($val / $max_val) * 42);
+                $height = round(($val / $max_val) * 44);
                 $color = $val > 5 ? 'var(--sw-danger)' : ($val > 0 ? 'var(--sw-warning)' : 'var(--sw-input-bg)');
+                $hour_label = sprintf('%02d:00', (int)$h);
+                $tip_text = $hour_label . ' — ' . (int)$val . ' ' . cybersec_translate('blocks');
             ?>
-            <div title="<?php echo esc_attr(sprintf('%02d:00 — %d %s', $h, $val, cybersec_translate('blocks'))); ?>"
-                 style="flex:1;height:<?php echo esc_attr((string) max($height, 2)); ?>px;background:<?php echo esc_attr($color); ?>;border-radius:2px 2px 0 0;min-width:4px;cursor:pointer;transition:opacity 0.15s;"
-                 onclick="cybersecNavigateTo('dashboard', 'sw-blocked-section'); return false;"></div>
+            <div class="cp-chart-col<?php echo ((int)$h === $current_hour_num) ? ' is-current-hour' : ''; ?>"
+                 data-chart-tip="<?php echo esc_attr($tip_text); ?>"
+                 title="<?php echo esc_attr($tip_text); ?>"
+                 tabindex="0" role="img" aria-label="<?php echo esc_attr($tip_text); ?>"
+                 onclick="cybersecNavigateTo('dashboard', 'sw-blocked-section'); return false;">
+                <div class="cp-chart-bar" style="height:<?php echo esc_attr((string) max($height, 2)); ?>px;background:<?php echo esc_attr($color); ?>;"></div>
+            </div>
             <?php endforeach; ?>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--sw-text-secondary);">
+        <div style="display:flex;justify-content:space-between;font-size:9px;font-family:var(--sw-font-mono);color:var(--sw-text-secondary);margin-top:5px;">
             <span>0h</span><span>3h</span><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span><span>21h</span><span>24h</span>
         </div>
-        <p style="text-align:center;font-size:10px;color:var(--sw-text-secondary);margin:6px 0 0 0;">
+        <p style="text-align:center;font-size:10px;color:var(--sw-text-secondary);margin:5px 0 0 0;">
             <?php echo esc_html(cybersec_translate('Blocks by hour — total today')); ?>:
             <strong style="color:var(--sw-danger);"><?php echo (int)$total_hourly; ?></strong>
         </p>
@@ -956,33 +964,64 @@ $score_tooltip = implode("\n", $tooltip_lines);
         </a>
 
         <!-- 4. Security Score -->
+        <?php
+        $cp_score_num   = max(0, min(100, (int)$security_score['score']));
+        $cp_ring_circum = 138.23; // 2 * pi * 22
+        $cp_ring_offset = round($cp_ring_circum * (1 - $cp_score_num / 100), 2);
+        ?>
         <a href="#" class="cp-pulse-card cp-pulse-card--score cp-has-tooltip" onclick="cybersecNavigateTo('settings', 'sw-settings-card'); return false;" data-tooltip="<?php echo esc_attr($score_tooltip); ?>">
-            <div class="cp-pulse-card__value" id="cp-score-grade" style="color:<?php echo esc_attr($security_score['grade']['color']); ?>;text-shadow:0 0 15px <?php echo esc_attr($security_score['grade']['color']); ?>;">
-                <?php echo esc_html($security_score['grade']['grade']); ?>
+            <div class="cp-score-gauge">
+                <svg viewBox="0 0 52 52" aria-hidden="true">
+                    <circle class="cp-score-gauge__track" cx="26" cy="26" r="22"/>
+                    <circle class="cp-score-gauge__fill" id="cp-score-gauge-circle" cx="26" cy="26" r="22"
+                            stroke="<?php echo esc_attr($security_score['grade']['color']); ?>"
+                            stroke-dasharray="<?php echo esc_attr((string)$cp_ring_circum); ?>"
+                            stroke-dashoffset="<?php echo esc_attr((string)$cp_ring_offset); ?>"/>
+                </svg>
+                <div class="cp-pulse-card__value cp-score-gauge__grade" id="cp-score-grade" style="color:<?php echo esc_attr($security_score['grade']['color']); ?>;text-shadow:0 0 15px <?php echo esc_attr($security_score['grade']['color']); ?>;">
+                    <?php echo esc_html($security_score['grade']['grade']); ?>
+                </div>
             </div>
             <div class="cp-pulse-card__label">
                 <?php echo esc_html(cybersec_translate('Security Score')); ?>
             </div>
             <div class="cp-pulse-card__sub">
                 <span id="cp-score-value"><?php echo (int)$security_score['score']; ?></span>/100
-                <?php if ($security_score['score'] >= 90): ?>
-                    &middot; <?php echo esc_html(cybersec_translate('Excellent')); ?>
-                <?php elseif ($security_score['score'] >= 70): ?>
-                    &middot; <?php echo esc_html(cybersec_translate('Good')); ?>
-                <?php elseif ($security_score['score'] >= 50): ?>
-                    &middot; <?php echo esc_html(cybersec_translate('Average')); ?>
-                <?php else: ?>
-                    &middot; <?php echo esc_html(cybersec_translate('Critical level short')); ?>
-                <?php endif; ?>
+                &middot; <span id="cp-score-label"><?php if ($security_score['score'] >= 90): ?><?php echo esc_html(cybersec_translate('Excellent')); ?><?php elseif ($security_score['score'] >= 70): ?><?php echo esc_html(cybersec_translate('Good')); ?><?php elseif ($security_score['score'] >= 50): ?><?php echo esc_html(cybersec_translate('Average')); ?><?php else: ?><?php echo esc_html(cybersec_translate('Critical level short')); ?><?php endif; ?></span>
             </div>
         </a>
 
     </div>
 </div>
 
-<nav class="nav-tab-wrapper" role="tablist" aria-label="CyberPulse" style="margin-bottom:20px;display:flex;flex-wrap:wrap;gap:2px;">
-    <?php $tabs = array('dashboard'=>cybersec_translate('Dashboard'),'protection'=>cybersec_translate('Protection'),'whitelist'=>cybersec_translate('Whitelist'),'settings'=>cybersec_translate('Settings'),'info'=>cybersec_translate('Info')); foreach($tabs as $k=>$v): ?>
-    <a href="#" role="tab" id="cp-tab-<?php echo esc_attr($k);?>" aria-controls="tab-<?php echo esc_attr($k);?>" aria-selected="<?php echo $k === $active_tab ? 'true' : 'false';?>" tabindex="<?php echo $k === $active_tab ? '0' : '-1';?>" data-tab="<?php echo esc_attr($k);?>" class="nav-tab <?php if($k===$active_tab) echo 'nav-tab-active';?>" style="flex:1;text-align:center;padding:10px 12px;font-size:13px;"><?php echo esc_html($v);?></a>
+<nav class="cybersec-nav-tab-wrapper nav-tab-wrapper" role="tablist" aria-label="CyberPulse" style="margin-bottom:20px;display:flex;flex-wrap:wrap;gap:2px;">
+    <?php
+    $tabs = array(
+        'dashboard'  => cybersec_translate('Dashboard'),
+        'protection' => cybersec_translate('Protection'),
+        'whitelist'  => cybersec_translate('Whitelist'),
+        'settings'   => cybersec_translate('Settings'),
+        'info'       => cybersec_translate('Info'),
+    );
+    $tab_icons = array(
+        'dashboard'  => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+        'protection' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+        'whitelist'  => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+        'settings'   => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+        'info'       => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+    );
+    foreach($tabs as $k=>$v): ?>
+    <a href="#" role="tab" id="cp-tab-<?php echo esc_attr($k);?>" aria-controls="tab-<?php echo esc_attr($k);?>" aria-selected="<?php echo $k === $active_tab ? 'true' : 'false';?>" tabindex="<?php echo $k === $active_tab ? '0' : '-1';?>" data-tab="<?php echo esc_attr($k);?>" class="cybersec-nav-tab nav-tab <?php if($k===$active_tab) echo 'cybersec-nav-tab-active nav-tab-active';?>" style="flex:1;text-align:center;padding:10px 12px;font-size:13px;">
+        <?php echo wp_kses($tab_icons[$k], array(
+            'svg'      => array('xmlns' => array(), 'viewbox' => array(), 'width' => array(), 'height' => array(), 'fill' => array(), 'stroke' => array(), 'stroke-width' => array(), 'stroke-linecap' => array(), 'stroke-linejoin' => array(), 'aria-hidden' => array()),
+            'path'     => array('d' => array()),
+            'rect'     => array('x' => array(), 'y' => array(), 'width' => array(), 'height' => array(), 'rx' => array()),
+            'circle'   => array('cx' => array(), 'cy' => array(), 'r' => array()),
+            'polyline' => array('points' => array()),
+            'line'     => array('x1' => array(), 'y1' => array(), 'x2' => array(), 'y2' => array()),
+        )); ?>
+        <span><?php echo esc_html($v);?></span>
+    </a>
     <?php endforeach; ?>
 </nav>
 
@@ -994,7 +1033,7 @@ $score_tooltip = implode("\n", $tooltip_lines);
 
     <!-- ========== 3.1 ALLOWED REQUESTS LOG ========== -->
     <div class="card" id="sw-allowed-section" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Allowed (Whitelist)')); ?></h2>
+        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Allowed (Whitelist)')); ?></h2>
 
         <?php
         if(!empty($allowed_lines)):
@@ -1006,7 +1045,7 @@ $score_tooltip = implode("\n", $tooltip_lines);
             }
             arsort($aips); arsort($aurls);
         ?>
-        <div class="sw-log-analysis"><h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Allowed Summary')); ?></h3><div class="sw-stat-row">
+        <div class="sw-log-analysis"><h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Allowed Summary')); ?></h3><div class="sw-stat-row">
             <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Allowed')); ?></h4><div class="sw-stat-num" style="color:var(--sw-success);"><?php echo (int)$total_allowed; ?></div></div>
             <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('IPs (Whitelist)')); ?></h4><ul><?php $i=0; foreach($aips as $ip=>$n): if($i++>=4) break; ?><li class="js-copy-ip" data-ip="<?php echo esc_attr($ip); ?>"><code><?php echo esc_html($ip);?></code> <strong><?php echo (int)$n;?></strong></li><?php endforeach; ?></ul></div>
             <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Visited URLs')); ?></h4><ul><?php $i=0; foreach($aurls as $u=>$n): if($i++>=4) break; ?><li onclick="swCopyToClipboard(<?php echo esc_attr(wp_json_encode($u)); ?>, this)"><code><?php echo esc_html(strlen($u)>40?substr($u,0,37).'...':$u);?></code> <strong><?php echo (int)$n;?></strong></li><?php endforeach; ?></ul></div>
@@ -1021,9 +1060,9 @@ $score_tooltip = implode("\n", $tooltip_lines);
             // exhaust the PHP memory limit on a 5 MB log.
             $display_allowed_lines = array_slice($allowed_lines, -200);
             foreach($display_allowed_lines as $line):
-                $line = esc_html($line); $line = preg_replace('/^(\[[^\]]+\])/', '<span class="sw-log-date">$1</span>', $line); $line = str_replace('ALLOWED', '<span class="sw-log-status-allowed"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;"><path d="M20 6L9 17l-5-5"/></svg>ALLOWED</span>', $line);
-                $line = preg_replace('/IP:\s*(\S+)/', 'IP: <span class="sw-log-ip">$1</span>', $line); $line = preg_replace('/(?:Country|Страна):\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;opacity:0.6;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span class="sw-log-country">$1</span> |', $line);
-                $line = preg_replace('/UA:\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;opacity:0.6;"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span class="sw-log-ua">$1</span> |', $line); $line = preg_replace('/URL:\s*(\S+)/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;opacity:0.6;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span style="color:var(--sw-success);font-weight:500;">$1</span>', $line);
+                $line = esc_html($line); $line = preg_replace('/^(\[[^\]]+\])/', '<span class="sw-log-date">$1</span>', $line); $line = str_replace('ALLOWED', '<span class="sw-log-status-allowed"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M20 6L9 17l-5-5"/></svg>ALLOWED</span>', $line);
+                $line = preg_replace('/IP:\s*(\S+)/', 'IP: <span class="sw-log-ip">$1</span>', $line); $line = preg_replace('/(?:Country|Страна):\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.6;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span class="sw-log-country">$1</span> |', $line);
+                $line = preg_replace('/UA:\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.6;"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span class="sw-log-ua">$1</span> |', $line); $line = preg_replace('/URL:\s*(\S+)/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.6;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span style="color:var(--sw-success);font-weight:500;">$1</span>', $line);
                 echo '<div class="sw-log-entry">' . wp_kses_post($line) . '</div>';
             endforeach;
         ?></div>
@@ -1031,15 +1070,13 @@ $score_tooltip = implode("\n", $tooltip_lines);
         <div class="sw-log-viewer sw-log-viewer--empty" id="sw-allowed-log-ta" style="display:flex;align-items:center;justify-content:center;"><div style="text-align:center;"><div style="font-size:28px;margin-bottom:6px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div style="font-weight:600;"><?php echo esc_html(cybersec_translate('Log is empty')); ?></div></div></div>
         <?php endif; ?>
         <div class="sw-log-actions">
-            <button type="button" class="button button-small js-download-log" data-target="sw-allowed-log-full" data-filename="cybersec-allowed-<?php echo esc_js(current_time('Y-m-d')); ?>.txt"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><?php echo esc_html(cybersec_translate('Download')); ?></button>
-            <button type="button" class="button button-small js-copy-log" data-target="sw-allowed-log-full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy All')); ?></button>
-            <button type="button" class="button button-small js-clear-allowed-log" data-target="sw-allowed-log-ta"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear')); ?></button>
+            <button type="button" class="button button-small js-download-log" data-target="sw-allowed-log-full" data-filename="cybersec-allowed-<?php echo esc_js(current_time('Y-m-d')); ?>.txt"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><?php echo esc_html(cybersec_translate('Download')); ?></button><button type="button" class="button button-small js-copy-log" data-target="sw-allowed-log-full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy All')); ?></button><button type="button" class="button button-small js-clear-allowed-log" data-target="sw-allowed-log-ta"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear')); ?></button>
         </div>
     </div>
 
     <!-- ========== 3.2 BLOCKED REQUESTS LOG ========== -->
     <div class="card" id="sw-blocked-section" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><?php echo esc_html(cybersec_translate('Blocked Bots')); ?></h2>
+        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><?php echo esc_html(cybersec_translate('Blocked Bots')); ?></h2>
 
         <?php
         if(!empty($today_lines)):
@@ -1054,41 +1091,44 @@ $score_tooltip = implode("\n", $tooltip_lines);
             arsort($reasons); arsort($countries); arsort($ips); arsort($urls);
             $max_reason = !empty($reasons) ? max($reasons) : 1;
         ?>
-        <div class="sw-log-analysis"><h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Block Summary')); ?></h3><div class="sw-stat-row">
+        <div class="sw-log-analysis"><h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Block Summary')); ?></h3><div class="sw-stat-row">
             <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Blocked')); ?></h4><div class="sw-stat-num" style="color:var(--sw-danger);"><?php echo (int)$total_blocked; ?></div></div>
             <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Top Reasons')); ?></h4><ul><?php $i=0; foreach($reasons as $r=>$c): if($i++>=4) break; $w=round(($c/$max_reason)*100); ?><li class="js-copy-text" data-text="<?php echo esc_attr($r); ?>" style="display:flex;align-items:center;gap:6px;padding:4px 6px;margin:2px 0;border-radius:2px;cursor:pointer;overflow:hidden;"><span class="sw-stat-bar" style="min-width:<?php echo (int)max((int)$w,8);?>px;width:<?php echo (int)max((int)$w,8);?>px;height:8px;background:var(--sw-danger);border-radius:2px;flex-shrink:0;"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:0.7rem;"><?php echo esc_html($r);?></span> <strong style="flex-shrink:0;"><?php echo (int)$c;?></strong></li><?php endforeach; ?></ul></div>
-            <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Countries')); ?></h4><ul><?php $i=0; foreach($countries as $c=>$n): if($i++>=4) break; ?><li class="js-copy-text" data-text="<?php echo esc_attr($c); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;opacity:0.6;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><?php echo esc_html($c);?> <strong><?php echo (int)$n;?></strong></li><?php endforeach; ?></ul></div>
+            <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Countries')); ?></h4><ul><?php $i=0; foreach($countries as $c=>$n): if($i++>=4) break; ?><li class="js-copy-text" data-text="<?php echo esc_attr($c); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.6;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><?php echo esc_html($c);?> <strong><?php echo (int)$n;?></strong></li><?php endforeach; ?></ul></div>
             <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Attacked URLs')); ?></h4><ul><?php $i=0; foreach($urls as $u=>$n): if($i++>=4) break; ?><li class="js-copy-text" data-text="<?php echo esc_attr($u); ?>"><code><?php echo esc_html(strlen($u)>40?substr($u,0,37).'...':$u);?></code> <strong><?php echo (int)$n;?></strong></li><?php endforeach; ?></ul></div>
             <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Aggressive IPs')); ?></h4><ul><?php $i=0; foreach($ips as $ip=>$n): if($i++>=4) break; ?><li class="js-copy-ip" data-ip="<?php echo esc_attr($ip); ?>"><code><?php echo esc_html($ip);?></code> <strong><?php echo (int)$n;?></strong></li><?php endforeach; ?></ul></div>
         </div></div>
 
         <textarea id="sw-blocked-log-full" style="display:none;"><?php echo esc_textarea(implode("\n", array_slice($today_lines, -500))); ?></textarea>
 
-        <input type="text" id="js-filter-blocked-log" class="js-filter-blocked-log" placeholder="<?php echo esc_attr(cybersec_translate('Search by IP, reason or UA...')); ?>" autocomplete="off" style="width:100%;max-width:400px;padding:8px;margin-bottom:10px;border-radius:4px;border:2px solid var(--sw-border);">
+        <div class="cp-log-toolbar">
+            <input type="text" id="sw-blocked-search-input" class="js-filter-blocked-log" placeholder="<?php echo esc_attr(cybersec_translate('Search by IP, reason or UA...')); ?>" onkeyup="swFilterBlockedLog(this.value)" autocomplete="off" style="width:100%;max-width:340px;padding:7px 12px;border-radius:var(--sw-radius);border:1px solid var(--sw-border);">
+            <div class="cp-log-filters" role="group" aria-label="Log quick filters">
+                <button type="button" class="cp-log-chip is-active" onclick="cpQuickFilterBlockedLog('', this)"><?php echo esc_html(cybersec_translate('Total')); ?></button><button type="button" class="cp-log-chip" onclick="cpQuickFilterBlockedLog('brute', this)"><?php echo esc_html(cybersec_translate('Brute Force')); ?></button><button type="button" class="cp-log-chip" onclick="cpQuickFilterBlockedLog('ua', this)">User-Agent</button><button type="button" class="cp-log-chip" onclick="cpQuickFilterBlockedLog('referer', this)">Referer</button><button type="button" class="cp-log-chip" onclick="cpQuickFilterBlockedLog('404', this)">404</button>
+            </div>
+        </div>
         <div class="sw-log-viewer" id="sw-blocked-log-ta"><?php
             // Newest 1000 only; full log is in #sw-blocked-log-full.
             $display_today_lines = array_slice($today_lines, -200);
             foreach($display_today_lines as $line):
                 $reason_class = 'sw-reason-default'; if(stripos($line,'User-Agent')!==false) $reason_class='sw-reason-ua'; elseif(stripos($line,'Brute')!==false) $reason_class='sw-reason-brute'; elseif(stripos($line,'Referer')!==false||stripos($line,'Referrer')!==false) $reason_class='sw-reason-referer';
-                $line = esc_html($line); $line = preg_replace('/^(\[[^\]]+\])/', '<span class="sw-log-date">$1</span>', $line); $line = str_replace('BLOCKED', '<span class="sw-log-status-blocked"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>BLOCKED</span>', $line);
-                $line = preg_replace('/IP:\s*(\S+)/', 'IP: <span class="sw-log-ip">$1</span>', $line); $line = preg_replace('/(?:Country|Страна):\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;opacity:0.6;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span class="sw-log-country">$1</span> |', $line);
-                $line = preg_replace('/(?:Reason|Причина):\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="sw-log-reason '.$reason_class.'">$1</span> |', $line); $line = preg_replace('/UA:\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;opacity:0.6;"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span class="sw-log-ua">$1</span> |', $line);
-                $line = preg_replace('/URL:\s*(\S+)/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;opacity:0.6;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span class="sw-log-url">$1</span>', $line); echo '<div class="sw-log-entry">' . wp_kses_post($line) . '</div>';
+                $line = esc_html($line); $line = preg_replace('/^(\[[^\]]+\])/', '<span class="sw-log-date">$1</span>', $line); $line = str_replace('BLOCKED', '<span class="sw-log-status-blocked"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>BLOCKED</span>', $line);
+                $line = preg_replace('/IP:\s*(\S+)/', 'IP: <span class="sw-log-ip">$1</span>', $line); $line = preg_replace('/(?:Country|Страна):\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.6;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span class="sw-log-country">$1</span> |', $line);
+                $line = preg_replace('/(?:Reason|Причина):\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="sw-log-reason '.$reason_class.'">$1</span> |', $line); $line = preg_replace('/UA:\s*(.+?)\s*\|/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.6;"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span class="sw-log-ua">$1</span> |', $line);
+                $line = preg_replace('/URL:\s*(\S+)/', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.6;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span class="sw-log-url">$1</span>', $line); echo '<div class="sw-log-entry">' . wp_kses_post($line) . '</div>';
             endforeach;
         ?></div>
         <?php else: ?>
         <div class="sw-log-viewer sw-log-viewer--empty" id="sw-blocked-log-ta" style="display:flex;align-items:center;justify-content:center;"><div style="text-align:center;"><div style="font-size:28px;margin-bottom:6px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div style="font-weight:600;"><?php echo esc_html(cybersec_translate('Log is empty')); ?></div></div></div>
         <?php endif; ?>
         <div class="sw-log-actions">
-            <button type="button" class="button button-small js-download-log" data-target="sw-blocked-log-full" data-filename="cybersec-blocked-<?php echo esc_js(current_time('Y-m-d')); ?>.txt"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><?php echo esc_html(cybersec_translate('Download')); ?></button>
-            <button type="button" class="button button-small js-copy-log" data-target="sw-blocked-log-full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy All')); ?></button>
-            <button type="button" class="button button-small js-clear-blocked-log" data-target="sw-blocked-log-ta"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear')); ?></button>
+            <button type="button" class="button button-small js-download-log" data-target="sw-blocked-log-full" data-filename="cybersec-blocked-<?php echo esc_js(current_time('Y-m-d')); ?>.txt"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><?php echo esc_html(cybersec_translate('Download')); ?></button><button type="button" class="button button-small js-copy-log" data-target="sw-blocked-log-full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy All')); ?></button><button type="button" class="button button-small js-clear-blocked-log" data-target="sw-blocked-log-ta"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear')); ?></button>
         </div>
     </div>
 
     <!-- ========== 3.3 PAGE TRACKING ========== -->
     <div class="card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg><?php echo esc_html(cybersec_translate('Page Tracking')); ?></h2>
+        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg><?php echo esc_html(cybersec_translate('Page Tracking')); ?></h2>
         <p style="color:var(--sw-text-secondary);font-size:13px;margin-bottom:12px;"><?php echo esc_html(cybersec_translate('Enter page slug or full URL. For homepage enter')); ?> <code><?php echo esc_html(home_url()); ?></code></p>
         <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;"><?php wp_nonce_field('cybersec_action','cybersec_nonce');?><input type="text" name="cybersec_page_slug" placeholder="my-page or blog/article" style="flex:1;min-width:200px;padding:8px;border-radius:4px;border:2px solid var(--sw-border);"><button type="submit" name="cybersec_add_page" class="button button-primary"><?php echo esc_html(cybersec_translate('Add')); ?></button></form>
 
@@ -1110,18 +1150,13 @@ $score_tooltip = implode("\n", $tooltip_lines);
                             <strong class="sw-page-counter" id="<?php echo esc_attr($counter_id); ?>"><?php echo (int)$c;?></strong>
                         </td>
                         <td style="text-align:center;">
-                            <div style="display: inline-flex; gap: 6px; justify-content: flex-end;">
+                            <div style="display: inline-flex; gap: 6px; justify-content: center;">
                                 <a href="<?php echo esc_url(admin_url('admin.php?page=cyber-security&cybersec_view='.urlencode($s))) . '#sw-page-view-log';?>" class="button button-small">
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                                    <?php echo esc_html(cybersec_translate('Log')); ?>
-                                </a>
-                                <a href="<?php echo esc_url(wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_remove='.urlencode($s)),'cybersec_remove'));?>" data-cp-row-action="remove_page" data-cp-row-value="<?php echo esc_attr($s); ?>" class="button button-small" style="color:var(--sw-danger);">
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                    <?php echo esc_html(cybersec_translate('Delete')); ?>
-                                </a>
-                                <button type="button" class="button button-small" onclick="cybersecAjax.clearLogAndUpdate(<?php echo esc_attr(wp_json_encode($s)); ?>, 'sw-page-log-ta', '<?php echo esc_js($counter_id); ?>', this)">
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-                                    <?php echo esc_html(cybersec_translate('Clear')); ?>
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><?php echo esc_html(cybersec_translate('Log')); ?>
+                                </a><a href="<?php echo esc_url(wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_remove='.urlencode($s)),'cybersec_remove'));?>" data-cp-row-action="remove_page" data-cp-row-value="<?php echo esc_attr($s); ?>" class="button button-small" style="color:var(--sw-danger);">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><?php echo esc_html(cybersec_translate('Delete')); ?>
+                                </a><button type="button" class="button button-small" onclick="cybersecAjax.clearLogAndUpdate(<?php echo esc_attr(wp_json_encode($s)); ?>, 'sw-page-log-ta', '<?php echo esc_js($counter_id); ?>', this)">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear')); ?>
                                 </button>
                             </div>
                         </td>
@@ -1174,7 +1209,7 @@ $score_tooltip = implode("\n", $tooltip_lines);
     ?>
     <!-- ========== 3.4 TRACKED PAGES TRAFFIC ========== -->
     <div class="card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Tracked Pages Traffic')); ?></h2>
+        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Tracked Pages Traffic')); ?></h2>
         <div class="sw-log-analysis" style="margin:12px 0;">
             <div class="sw-stat-row">
                 <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Total Visits')); ?></h4><div class="sw-stat-num" style="color:var(--sw-success);"><?php echo (int)$total_visits; ?></div></div>
@@ -1219,19 +1254,17 @@ $score_tooltip = implode("\n", $tooltip_lines);
             endforeach;
         ?></div>
         <div class="sw-log-actions">
-            <button type="button" class="button button-small js-download-log" data-target="sw-page-log-full" data-filename="cybersec-pages-<?php echo esc_js(current_time('Y-m-d')); ?>.txt"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><?php echo esc_html(cybersec_translate('Download')); ?></button>
-            <button type="button" class="button button-small js-copy-log" data-target="sw-page-log-full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy All')); ?></button>
-            <button type="button" class="button button-small js-clear-all-page-logs" data-target="sw-page-log-ta"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear All Logs')); ?></button>
+            <button type="button" class="button button-small js-download-log" data-target="sw-page-log-full" data-filename="cybersec-pages-<?php echo esc_js(current_time('Y-m-d')); ?>.txt"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><?php echo esc_html(cybersec_translate('Download')); ?></button><button type="button" class="button button-small js-copy-log" data-target="sw-page-log-full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy All')); ?></button><button type="button" class="button button-small js-clear-all-page-logs" data-target="sw-page-log-ta"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear All Logs')); ?></button>
         </div>
     </div>
     <?php elseif(!empty($tr)): ?>
     <!-- ========== 3.5 PAGE LOG EMPTY STATE / VIEWER ========== -->
     <div class="card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Tracked Pages Traffic')); ?></h2>
+        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Tracked Pages Traffic')); ?></h2>
         <div class="sw-page-log-viewer" id="sw-page-log-ta" style="display:flex;align-items:center;justify-content:center;">
             <div style="text-align:center;"><div style="font-size:36px;margin-bottom:8px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.3"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></div><div style="font-weight:600;"><?php echo esc_html(cybersec_translate('Log is empty')); ?></div></div>
         </div>
-        <div class="sw-log-actions"><button type="button" class="button button-small js-clear-all-page-logs" data-target="sw-page-log-ta"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear All Logs')); ?></button></div>
+        <div class="sw-log-actions"><button type="button" class="button button-small js-clear-all-page-logs" data-target="sw-page-log-ta"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear All Logs')); ?></button></div>
     </div>
     <?php endif; ?>
 
@@ -1250,7 +1283,7 @@ $score_tooltip = implode("\n", $tooltip_lines);
     <!-- FIX: id="sw-page-view-log" + scroll-margin-top:80px — native #fragment scroll lands on this card, not on the general "Tracked Pages Traffic" log above. -->
     <!-- ========== 3.6 PAGE LOG DETAILS ========== -->
     <div class="card" id="sw-page-view-log" style="max-width:100%;padding:20px 24px;margin-bottom:16px;scroll-margin-top:80px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><h2 style="margin:0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><?php echo esc_html(cybersec_translate('Log')); ?>: <code><?php echo esc_html($vs);?></code></h2><a href="<?php echo esc_url(admin_url('admin.php?page=cyber-security'));?>" class="button button-small"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><?php echo esc_html(cybersec_translate('Back')); ?></a></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><h2 style="margin:0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><?php echo esc_html(cybersec_translate('Log')); ?>: <code><?php echo esc_html($vs);?></code></h2><a href="<?php echo esc_url(admin_url('admin.php?page=cyber-security'));?>" class="button button-small"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><?php echo esc_html(cybersec_translate('Back')); ?></a></div>
         <?php if($page_total > 0): ?>
         <div class="sw-log-analysis"><div class="sw-stat-row">
             <div class="sw-stat-card"><h4><?php echo esc_html(cybersec_translate('Visits')); ?></h4><div class="sw-stat-num" style="color:var(--sw-success);"><?php echo (int)$page_total; ?></div></div>
@@ -1297,24 +1330,22 @@ $score_tooltip = implode("\n", $tooltip_lines);
         <div class="sw-page-log-viewer" id="sw-page-log-ta-view" style="display:flex;align-items:center;justify-content:center;"><div style="text-align:center;"><div style="font-size:36px;margin-bottom:8px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div style="font-weight:600;"><?php echo esc_html(cybersec_translate('Log is empty')); ?></div></div></div>
         <?php endif; ?>
         <div class="sw-log-actions">
-            <button type="button" class="button button-small js-download-log" data-target="sw-page-view-full" data-filename="cybersec-page-<?php echo esc_js(current_time('Y-m-d')); ?>.txt"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><?php echo esc_html(cybersec_translate('Download')); ?></button>
-            <button type="button" class="button button-small js-copy-log" data-target="sw-page-view-full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy All')); ?></button>
-            <button type="button" class="button button-small js-clear-log" data-slug="<?php echo esc_attr($vs); ?>" data-target="sw-page-log-ta-view"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear Log')); ?></button>
+            <button type="button" class="button button-small js-download-log" data-target="sw-page-view-full" data-filename="cybersec-page-<?php echo esc_js(current_time('Y-m-d')); ?>.txt"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><?php echo esc_html(cybersec_translate('Download')); ?></button><button type="button" class="button button-small js-copy-log" data-target="sw-page-view-full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy All')); ?></button><button type="button" class="button button-small js-clear-log" data-slug="<?php echo esc_attr($vs); ?>" data-target="sw-page-log-ta-view"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear Log')); ?></button>
         </div>
     </div>
     <?php endif;?>
 
     <?php if(!empty($suspicious)):?>
     <!-- ========== 3.7 SUSPICIOUS IPS ========== -->
-    <div class="card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;"><h2 style="margin:0 0 12px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><?php echo esc_html(cybersec_translate('Suspicious IPs')); ?></h2><table class="wp-list-table widefat fixed striped cp-has-actions"><thead><tr><th>IP</th><th><?php echo esc_html(cybersec_translate('Requests/min')); ?></th><th><?php echo esc_html(cybersec_translate('Requests/5 min')); ?></th><th style="width:140px;"><?php echo esc_html(cybersec_translate('Actions')); ?></th></tr></thead><tbody>
+    <div class="card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;"><h2 style="margin:0 0 12px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><?php echo esc_html(cybersec_translate('Suspicious IPs')); ?></h2><table class="wp-list-table widefat fixed striped cp-has-actions"><thead><tr><th>IP</th><th><?php echo esc_html(cybersec_translate('Requests/min')); ?></th><th><?php echo esc_html(cybersec_translate('Requests/5 min')); ?></th><th style="width:140px;"><?php echo esc_html(cybersec_translate('Actions')); ?></th></tr></thead><tbody>
         <?php foreach($suspicious as $ip => $data): $block_url = wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_block_offender=' . urlencode($ip)), 'cybersec_block_offender'); ?>
-        <tr><td><code><?php echo esc_html($ip);?></code></td><td><strong style="color:<?php echo ($data['rate_1min']??0)>5?'var(--sw-danger)':'var(--sw-warning)';?>;"><?php echo isset($data['rate_1min']) ? (int)$data['rate_1min'] : '—';?></strong></td><td><strong style="color:<?php echo ($data['rate_5min']??0)>10?'var(--sw-danger)':'var(--sw-warning)';?>;"><?php echo isset($data['rate_5min']) ? (int)$data['rate_5min'] : '—';?></strong></td><td><a href="<?php echo esc_url($block_url);?>" class="button button-small" style="background:var(--sw-danger);border-color:var(--sw-danger);color:#fff;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg><?php echo esc_html(cybersec_translate('To Permanent')); ?></a></td></tr>
+        <tr><td><code><?php echo esc_html($ip);?></code></td><td><strong style="color:<?php echo ($data['rate_1min']??0)>5?'var(--sw-danger)':'var(--sw-warning)';?>;"><?php echo isset($data['rate_1min']) ? (int)$data['rate_1min'] : '—';?></strong></td><td><strong style="color:<?php echo ($data['rate_5min']??0)>10?'var(--sw-danger)':'var(--sw-warning)';?>;"><?php echo isset($data['rate_5min']) ? (int)$data['rate_5min'] : '—';?></strong></td><td><a href="<?php echo esc_url($block_url);?>" class="button button-small" style="background:var(--sw-danger);border-color:var(--sw-danger);color:#fff;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg><?php echo esc_html(cybersec_translate('To Permanent')); ?></a></td></tr>
         <?php endforeach;?></tbody></table></div>
     <?php endif;?>
 
     <!-- ========== 3.8 EVENT LOG ========== -->
             <div class="card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:5px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><?php echo esc_html(cybersec_translate('Event Log')); ?></h2>
+        <h2 style="margin:0 0 6px 0;font-size:16px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><?php echo esc_html(cybersec_translate('Event Log')); ?></h2>
         <p style="color:var(--sw-text-secondary);font-size:13px;margin-bottom:12px;"><?php echo esc_html(cybersec_translate('Important site actions: logins, logouts, settings changes, plugin activation, and other security events.')); ?></p>
 
         <?php
@@ -1332,7 +1363,7 @@ $score_tooltip = implode("\n", $tooltip_lines);
         ?>
         <div class="sw-log-viewer" id="sw-audit-log-ta" style="height:350px;display:flex;align-items:center;justify-content:center;">
             <div style="text-align:center;">
-                <div style="font-size:28px;margin-bottom:6px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.125em;"><path d="M3 8.5 L9 3 L15 8.5 V19 H3 Z"/><path d="M15 19 V10 H19 A2 2 0 0 1 21 12 V19"/><path d="M3 19 H21"/></svg></div>
+                <div style="font-size:28px;margin-bottom:6px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ><path d="M3 8.5 L9 3 L15 8.5 V19 H3 Z"/><path d="M15 19 V10 H19 A2 2 0 0 1 21 12 V19"/><path d="M3 19 H21"/></svg></div>
                 <div style="font-weight:600;"><?php echo esc_html(cybersec_translate('No events yet')); ?></div>
             </div>
         </div>
@@ -1351,10 +1382,7 @@ $score_tooltip = implode("\n", $tooltip_lines);
                         <option value="UPLOAD"><?php echo esc_html(cybersec_translate('Uploads')); ?></option>
                     </select>
                 </div>
-                <button type="button" class="button button-small js-export-csv" title="<?php echo esc_attr(cybersec_translate('Export to Excel (CSV)')); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>CSV</button>
-                <button type="button" class="button button-small js-download-log" data-target="sw-audit-log-ta" data-filename="cybersec-audit-<?php echo esc_attr(current_time('Y-m-d')); ?>.txt" title="<?php echo esc_attr(cybersec_translate('Download as text (TXT)')); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>TXT</button>
-                <button type="button" class="button button-small js-copy-log" data-target="sw-audit-log-ta" title="<?php echo esc_attr(cybersec_translate('Copy all to clipboard')); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy')); ?></button>
-                <button type="button" class="button button-small js-clear-audit-log" data-target="sw-audit-log-ta" title="<?php echo esc_attr(cybersec_translate('Clear event log')); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear')); ?></button>
+                <button type="button" class="button button-small js-export-csv" title="<?php echo esc_attr(cybersec_translate('Export to Excel (CSV)')); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>CSV</button><button type="button" class="button button-small js-download-log" data-target="sw-audit-log-ta" data-filename="cybersec-audit-<?php echo esc_attr(current_time('Y-m-d')); ?>.txt" title="<?php echo esc_attr(cybersec_translate('Download as text (TXT)')); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>TXT</button><button type="button" class="button button-small js-copy-log" data-target="sw-audit-log-ta" title="<?php echo esc_attr(cybersec_translate('Copy all to clipboard')); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Copy')); ?></button><button type="button" class="button button-small js-clear-audit-log" data-target="sw-audit-log-ta" title="<?php echo esc_attr(cybersec_translate('Clear event log')); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Clear')); ?></button>
             </div>
         </div>
 
@@ -1366,15 +1394,15 @@ $score_tooltip = implode("\n", $tooltip_lines);
                 }
                 $line = esc_html($line);
                 $line = (string) preg_replace('/^(\[[^\]]+\])/', '<span style="opacity:0.5;color:var(--sw-text-secondary);">$1</span>', $line);
-                $line = str_replace('LOGIN_FAILED', '<span style="color:var(--sw-danger);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#ff4040" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>' . esc_html(cybersec_translate('FAILED LOGIN')) . '</span>', $line);
-                $line = (string) preg_replace('/\bLOGIN\b/', '<span style="color:var(--sw-success);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#00e048" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"/></svg>' . esc_html(cybersec_translate('LOGIN')) . '</span>', $line);
-                $line = str_replace('LOGOUT', '<span style="color:var(--sw-warning);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#f9ab00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' . esc_html(cybersec_translate('LOGOUT')) . '</span>', $line);
-                $line = str_replace('PASSWORD_RESET', '<span style="color:var(--sw-warning);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#f9ab00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>' . esc_html(cybersec_translate('PASSWORD CHANGE')) . '</span>', $line);
-                $line = str_replace('PROFILE_UPDATE', '<span style="color:var(--sw-info);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' . esc_html(cybersec_translate('PROFILE UPDATE')) . '</span>', $line);
-                $line = str_replace('SETTINGS_CHANGED', '<span style="color:var(--sw-info);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' . esc_html(cybersec_translate('SETTINGS')) . '</span>', $line);
-                $line = str_replace('PLUGIN_ACTIVATED', '<span style="color:var(--sw-success);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#00e048" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>' . esc_html(cybersec_translate('PLUGIN ON')) . '</span>', $line);
-                $line = str_replace('PLUGIN_DEACTIVATED', '<span style="color:var(--sw-danger);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#ff4040" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>' . esc_html(cybersec_translate('PLUGIN OFF')) . '</span>', $line);
-                $line = str_replace('WHITELIST_MODIFIED', '<span style="color:var(--sw-info);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>' . esc_html(cybersec_translate('WHITELIST')) . '</span>', $line);
+                $line = str_replace('LOGIN_FAILED', '<span style="color:var(--sw-danger);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#ff4040" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>' . esc_html(cybersec_translate('FAILED LOGIN')) . '</span>', $line);
+                $line = (string) preg_replace('/\bLOGIN\b/', '<span style="color:var(--sw-success);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#00e048" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg>' . esc_html(cybersec_translate('LOGIN')) . '</span>', $line);
+                $line = str_replace('LOGOUT', '<span style="color:var(--sw-warning);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#f9ab00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' . esc_html(cybersec_translate('LOGOUT')) . '</span>', $line);
+                $line = str_replace('PASSWORD_RESET', '<span style="color:var(--sw-warning);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#f9ab00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>' . esc_html(cybersec_translate('PASSWORD CHANGE')) . '</span>', $line);
+                $line = str_replace('PROFILE_UPDATE', '<span style="color:var(--sw-info);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' . esc_html(cybersec_translate('PROFILE UPDATE')) . '</span>', $line);
+                $line = str_replace('SETTINGS_CHANGED', '<span style="color:var(--sw-info);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' . esc_html(cybersec_translate('SETTINGS')) . '</span>', $line);
+                $line = str_replace('PLUGIN_ACTIVATED', '<span style="color:var(--sw-success);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#00e048" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>' . esc_html(cybersec_translate('PLUGIN ON')) . '</span>', $line);
+                $line = str_replace('PLUGIN_DEACTIVATED', '<span style="color:var(--sw-danger);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#ff4040" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>' . esc_html(cybersec_translate('PLUGIN OFF')) . '</span>', $line);
+                $line = str_replace('WHITELIST_MODIFIED', '<span style="color:var(--sw-info);font-weight:700;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>' . esc_html(cybersec_translate('WHITELIST')) . '</span>', $line);
                 $line = (string) preg_replace('/User:\s*(\S+)/', esc_html(cybersec_translate('User')) . ': <span style="color:var(--sw-warning);font-weight:600;">$1</span>', $line);
                 echo '<div class="sw-log-entry" data-event="' . esc_attr($event_code) . '">' . wp_kses_post($line) . '</div>';
             endforeach;
@@ -1383,7 +1411,7 @@ $score_tooltip = implode("\n", $tooltip_lines);
         <?php else: ?>
         <div class="sw-log-viewer" id="sw-audit-log-ta" style="height:350px;display:flex;align-items:center;justify-content:center;">
             <div style="text-align:center;">
-                <div style="font-size:28px;margin-bottom:6px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.125em;"><path d="M3 8.5 L9 3 L15 8.5 V19 H3 Z"/><path d="M15 19 V10 H19 A2 2 0 0 1 21 12 V19"/><path d="M3 19 H21"/></svg></div>
+                <div style="font-size:28px;margin-bottom:6px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ><path d="M3 8.5 L9 3 L15 8.5 V19 H3 Z"/><path d="M15 19 V10 H19 A2 2 0 0 1 21 12 V19"/><path d="M3 19 H21"/></svg></div>
                 <div style="font-weight:600;"><?php echo esc_html(cybersec_translate('No events yet')); ?></div>
             </div>
         </div>
@@ -1433,8 +1461,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <span class="cp-prot-badge cp-prot-badge--danger" id="cp-badge-permaban"><?php echo (int)$perm_count; ?></span>
                 <?php else: ?>
                     <span class="cp-prot-badge cp-prot-badge--success">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        <?php echo esc_html(cybersec_translate('clean')); ?>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('clean')); ?>
                     </span>
                 <?php endif; ?>
             </span>
@@ -1450,18 +1477,16 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
             <div class="sw-block-tabs">
                 <div class="sw-block-tab active" data-panel="sw-blocked-temp">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                         <circle cx="12" cy="12" r="10"/>
                         <polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                    <?php echo esc_html(cybersec_translate('Temporary')); ?>
+                    </svg><?php echo esc_html(cybersec_translate('Temporary')); ?>
                 </div>
                 <div class="sw-block-tab" data-panel="sw-blocked-perm">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                         <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                         <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                    </svg>
-                    <?php echo esc_html(cybersec_translate('Permanent')); ?>
+                    </svg><?php echo esc_html(cybersec_translate('Permanent')); ?>
                 </div>
             </div>
 
@@ -1476,11 +1501,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                         <input type="number" id="sw-blocked-temp-minutes" value="<?php echo (int)$am; ?>" min="1" max="43200">
                     </div>
                     <button type="button" class="button button-primary js-temp-block" data-prefix="sw-blocked-temp" style="background:var(--sw-warning);border-color:var(--sw-warning);color:var(--sw-bg);">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                             <circle cx="12" cy="12" r="10"/>
                             <polyline points="12 6 12 12 16 14"/>
-                        </svg>
-                        <?php echo esc_html(cybersec_translate('Block')); ?>
+                        </svg><?php echo esc_html(cybersec_translate('Block')); ?>
                     </button>
                 </div>
             </div>
@@ -1497,11 +1521,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                         <input type="text" name="cybersec_block_permanent_reason" placeholder="<?php echo esc_attr(cybersec_translate('Bot Android 10 K')); ?>">
                     </div>
                     <button type="submit" name="cybersec_block_permanent" class="button button-primary" style="background:var(--sw-danger);border-color:var(--sw-danger);color:#fff;">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                             <circle cx="12" cy="12" r="10"/>
                             <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
-                        </svg>
-                        <?php echo esc_html(cybersec_translate('Block /24')); ?>
+                        </svg><?php echo esc_html(cybersec_translate('Block /24')); ?>
                     </button>
                 </form>
             </div>
@@ -1522,10 +1545,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <table class="wp-list-table widefat fixed striped cp-has-actions">
                         <thead>
                             <tr>
-                                <th style="width:140px;"><?php echo esc_html(cybersec_translate('Subnet')); ?></th>
+                                <th style="width:150px;"><?php echo esc_html(cybersec_translate('Subnet')); ?></th>
                                 <th><?php echo esc_html(cybersec_translate('Reason')); ?></th>
-                                <th style="width:120px;text-align:center;"><?php echo esc_html(cybersec_translate('Date')); ?></th>
-                                <th style="width:130px;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
+                                <th style="width:140px;text-align:center;"><?php echo esc_html(cybersec_translate('Date')); ?></th>
+                                <th style="width:145px;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1536,14 +1559,13 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                             <tr>
                                 <td><code class="js-copy-ip" data-ip="<?php echo esc_attr($subnet); ?>" title="<?php echo esc_attr(cybersec_translate('Click to copy IP')); ?>" style="cursor:pointer;"><?php echo esc_html($subnet); ?></code></td>
                                 <td style="font-size:12px;"><?php echo esc_html($data['reason']); ?></td>
-                                <td style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html($data['blocked_at']); ?></td>
+                                <td style="font-size:11px;color:var(--sw-text-secondary);text-align:center;"><?php echo esc_html($data['blocked_at']); ?></td>
                                 <td style="text-align:center;">
                                     <a href="<?php echo esc_url(wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_unblock_permanent=' . urlencode($subnet)), 'cybersec_unblock_permanent')); ?>" data-cp-row-action="unblock_permanent" data-cp-row-value="<?php echo esc_attr($subnet); ?>" data-cp-badge="cp-badge-permaban" data-cp-kpi="cp-kpi-permaban" class="button button-small">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                                             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                                             <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
-                                        </svg>
-                                        <?php echo esc_html(cybersec_translate('Unblock')); ?>
+                                        </svg><?php echo esc_html(cybersec_translate('Unblock')); ?>
                                     </a>
                                 </td>
                             </tr>
@@ -1576,8 +1598,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <span class="cp-prot-badge cp-prot-badge--danger" id="cp-badge-offenders"><?php echo (int)$to_count; ?></span>
                 <?php else: ?>
                     <span class="cp-prot-badge cp-prot-badge--success">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        <?php echo esc_html(cybersec_translate('clean')); ?>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('clean')); ?>
                     </span>
                 <?php endif; ?>
             </span>
@@ -1594,17 +1615,17 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <div class="cp-prot-empty__hint"><?php echo esc_html(cybersec_translate('All visitors are behaving well')); ?></div>
                 </div>
             <?php else: ?>
-                <input type="text" placeholder="<?php echo esc_attr(cybersec_translate('Search by IP, reason or UA...')); ?>" autocomplete="off" class="cp-prot-search js-table-search" data-target="sw-offenders-wrap">
+                <input type="text" placeholder="<?php echo esc_attr(cybersec_translate('Search by IP, reason or UA...')); ?>" onkeyup="cpFilterTableRows('sw-offenders-table', this.value)" autocomplete="off" class="cp-prot-search js-table-search" data-target="sw-offenders-wrap" style="margin-bottom:10px;">
                 <div id="sw-offenders-wrap" class="cp-prot-table-wrap" style="max-height:400px;">
                     <table class="wp-list-table widefat fixed striped cp-has-actions">
                         <thead>
                             <tr>
-                                <th style="width:34px;text-align:center;">#</th>
-                                <th style="width:120px;">IP</th>
-                                <th style="width:150px;"><?php echo esc_html(cybersec_translate('Country')); ?></th>
-                                <th style="width:70px;text-align:center;"><?php echo esc_html(cybersec_translate('Blocks')); ?></th>
-                                <th class="cp-th-reasons"><?php echo esc_html(cybersec_translate('Reasons')); ?></th>
-                                <th style="width:250px;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
+                                <th style="width:42px;text-align:center;">#</th>
+                                <th style="width:130px;">IP</th>
+                                <th style="width:180px;"><?php echo esc_html(cybersec_translate('Country')); ?></th>
+                                <th style="width:95px;text-align:center;"><?php echo esc_html(cybersec_translate('Blocks')); ?></th>
+                                <th class="cp-th-reasons" style="text-align:center;"><?php echo esc_html(cybersec_translate('Reasons')); ?></th>
+                                <th style="width:242px;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
                             </tr>
                         </thead>
                         <tbody id="sw-offenders-table">
@@ -1618,9 +1639,9 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                             <tr>
                                 <td style="text-align:center;"><?php echo (int)$pos; ?></td>
                                 <td><code class="js-copy-ip" data-ip="<?php echo esc_attr($ip); ?>" title="<?php echo esc_attr(cybersec_translate('Click to copy IP')); ?>" style="cursor:pointer;"><?php echo esc_html($ip); ?></code></td>
-                                <td style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?php echo esc_html($d['country']); ?></td>
+                                <td style="font-size:12px;line-height:1.35;"><?php echo esc_html($d['country']); ?></td>
                                 <td style="text-align:center;"><strong style="color:var(--sw-danger);"><?php echo (int)$d['count']; ?></strong></td>
-                                                                                                <td>
+                                <td style="text-align:center;">
                                     <?php 
                                     $merged_reasons = array();
                                     foreach ($d['reasons'] as $r => $cnt) {
@@ -1642,18 +1663,15 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                                 </td>
                                 <td style="text-align:center;white-space:nowrap;">
                                     <a href="<?php echo esc_url($bu); ?>" class="button button-small" style="background:var(--sw-danger);border-color:var(--sw-danger);color:#fff;">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                                             <circle cx="12" cy="12" r="10"/>
                                             <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
-                                        </svg>
-                                        <?php echo esc_html(cybersec_translate('Block')); ?>
-                                    </a>
-                                    <a href="<?php echo esc_url($ru); ?>" class="button button-small" style="color:var(--sw-danger);" data-cp-row-action="remove_offender" data-cp-row-value="<?php echo esc_attr($ip); ?>" data-cp-badge="cp-badge-offenders">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                                        </svg><?php echo esc_html(cybersec_translate('Block')); ?>
+                                    </a><a href="<?php echo esc_url($ru); ?>" class="button button-small" style="color:var(--sw-danger);" data-cp-row-action="remove_offender" data-cp-row-value="<?php echo esc_attr($ip); ?>" data-cp-badge="cp-badge-offenders">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                                             <polyline points="3 6 5 6 21 6"/>
                                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                                        </svg>
-                                        <?php echo esc_html(cybersec_translate('Delete')); ?>
+                                        </svg><?php echo esc_html(cybersec_translate('Delete')); ?>
                                     </a>
                                 </td>
                             </tr>
@@ -1664,11 +1682,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
                 <div class="cp-prot-actions">
                     <button type="button" class="button button-small js-clear-offenders" data-target="sw-offenders-table">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                             <polyline points="3 6 5 6 21 6"/>
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                        </svg>
-                        <?php echo esc_html(cybersec_translate('Clear List')); ?>
+                        </svg><?php echo esc_html(cybersec_translate('Clear List')); ?>
                     </button>
                 </div>
             <?php endif; ?>
@@ -1687,9 +1704,9 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
             <span class="cp-prot-summary__title">
                 <?php echo esc_html(cybersec_translate('User-Agent: Blocking and Statistics')); ?>
             </span>
-            <span class="cp-prot-summary__badge">
+            <span class="cp-prot-summary__badge" id="sw-ua-badge">
                 <?php if ($ua_count > 0): ?>
-                    <span class="cp-prot-badge cp-prot-badge--info"><?php echo (int)$ua_count; ?></span>
+                    <span class="cp-prot-badge cp-prot-badge--info" id="cp-badge-ua"><?php echo (int)$ua_count; ?></span>
                 <?php else: ?>
                     <span class="cp-prot-badge cp-prot-badge--info"><?php echo esc_html(cybersec_translate('empty')); ?></span>
                 <?php endif; ?>
@@ -1704,8 +1721,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                         <circle cx="12" cy="12" r="10"/>
                         <line x1="12" y1="16" x2="12" y2="12"/>
                         <line x1="12" y1="8" x2="12.01" y2="8"/>
-                    </svg>
-                    <?php echo esc_html(cybersec_translate('How it works')); ?>
+                    </svg><?php echo esc_html(cybersec_translate('How it works')); ?>
                 </summary>
                 <div class="cp-fs-details-body">
                     <p style="margin:0 0 8px 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.6;">
@@ -1727,11 +1743,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                         <?php $ua_shown = count($top_ua); $ua_total = count($ua_stats); echo esc_html($ua_total > $ua_shown ? sprintf(cybersec_translate('Showing top %1$d of %2$d User-Agents by activity'), $ua_shown, $ua_total) : sprintf(cybersec_translate('Showing all %d User-Agents by activity'), $ua_total)); ?>
                     </span>
                     <button type="button" class="button button-small js-clear-ua-stats">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                             <polyline points="3 6 5 6 21 6"/>
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                        </svg>
-                        <?php echo esc_html(cybersec_translate('Clear Statistics')); ?>
+                        </svg><?php echo esc_html(cybersec_translate('Clear Statistics')); ?>
                     </button>
                 </div>
 
@@ -1740,11 +1755,11 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <table class="wp-list-table widefat fixed striped cp-has-actions">
                         <thead>
                             <tr>
-                                <th style="width:50%;">User-Agent</th>
-                                <th style="width:70px;text-align:center;"><?php echo esc_html(cybersec_translate('Total')); ?></th>
-                                <th style="width:80px;text-align:center;"><?php echo esc_html(cybersec_translate('Blocked')); ?></th>
-                                <th style="width:80px;text-align:center;"><?php echo esc_html(cybersec_translate('Allowed')); ?></th>
-                                <th style="width:150px;text-align:center;"><?php echo esc_html(cybersec_translate('Action')); ?></th>
+                                <th>User-Agent</th>
+                                <th style="width:76px;text-align:center;"><?php echo esc_html(cybersec_translate('Total')); ?></th>
+                                <th style="width:118px;text-align:center;"><?php echo esc_html(cybersec_translate('Blocked')); ?></th>
+                                <th style="width:96px;text-align:center;"><?php echo esc_html(cybersec_translate('Allowed')); ?></th>
+                                <th style="width:155px;text-align:center;"><?php echo esc_html(cybersec_translate('Action')); ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1823,8 +1838,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <span class="cp-prot-badge cp-prot-badge--warning" id="cp-badge-temp"><?php echo (int)$tb_count; ?> IP</span>
                 <?php else: ?>
                     <span class="cp-prot-badge cp-prot-badge--success">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        <?php echo esc_html(cybersec_translate('clean')); ?>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('clean')); ?>
                     </span>
                 <?php endif; ?>
             </span>
@@ -1845,56 +1859,50 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <input type="text" placeholder="<?php echo esc_attr(cybersec_translate('Search by IP or UA...')); ?>" autocomplete="off" class="cp-prot-search js-table-search" data-target="sw-temp-blocks-wrap" style="margin:0;">
                     <form method="post" style="margin:0;" onsubmit="return confirm('<?php echo esc_js(cybersec_translate('Unblock ALL?')); ?>');" autocomplete="off">
                         <?php wp_nonce_field('cybersec_action', 'cybersec_nonce'); ?>
-                        <button type="submit" name="cybersec_unblock_all_temp" class="button button-primary">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                        <button type="submit" name="cybersec_unblock_all_temp" class="button button-action">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                                 <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
-                            </svg>
-                            <?php echo esc_html(cybersec_translate('Unblock All')); ?> (<?php echo (int)$tb_count; ?>)
+                            </svg><?php echo esc_html(cybersec_translate('Unblock All')); ?> (<?php echo (int)$tb_count; ?>)
                         </button>
                     </form>
                 </div>
 
                 <div id="sw-temp-blocks-wrap" class="cp-prot-table-wrap" style="max-height:400px;">
                     <table class="wp-list-table widefat fixed striped cp-has-actions">
-    <thead>
-        <tr>
-            <th style="width:24%;">IP</th>
-<th style="width:26%;"><?php echo esc_html(cybersec_translate('Country')); ?></th>
-                <th style="width:23%;"><?php echo esc_html(cybersec_translate('Expires')); ?></th>
-                <th style="width:25%;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
-        </tr>
-    </thead>
+                        <thead>
+                            <tr>
+                                <th style="width:140px;">IP</th>
+                                <th><?php echo esc_html(cybersec_translate('Country')); ?></th>
+                                <th style="width:140px;text-align:center;"><?php echo esc_html(cybersec_translate('Expires')); ?></th>
+                                <th style="width:285px;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
+                            </tr>
+                        </thead>
                         <tbody>
-                                <?php foreach ($tb as $ip => $entry):
+                            <?php foreach ($tb as $ip => $entry):
                                 $c = cybersec_temp_block_country($entry, $ip);
                                 $exp = cybersec_temp_block_expires($entry);
                                 $minutes_left = max(0, ceil(($exp - time()) / 60));
                             ?>
                             <tr>
                                 <td><code class="js-copy-ip" data-ip="<?php echo esc_attr($ip); ?>" title="<?php echo esc_attr(cybersec_translate('Click to copy IP')); ?>" style="cursor:pointer;"><?php echo esc_html($ip); ?></code></td>
-                                <td style="font-size:12px;"><?php echo esc_html($c); ?></td>
-                                <td style="font-size:11px;">
-    <?php echo esc_html((string) wp_date('H:i:s', $exp)); ?>
-    <span style="color:var(--sw-text-secondary);">(<?php echo (int)$minutes_left; ?> <?php echo esc_html(cybersec_translate('min')); ?>)</span>
-</td>
-            <td style="text-align:center; padding: 8px 4px;">
-                <div style="display:flex; justify-content:center; gap:6px; white-space:nowrap;">
+                                <td style="font-size:12px;line-height:1.35;"><?php echo esc_html($c); ?></td>
+                                <td style="font-size:11px;white-space:nowrap;text-align:center;">
+                                    <?php echo esc_html((string) wp_date('H:i:s', $exp)); ?>
+                                    <span style="color:var(--sw-text-secondary);">(<?php echo (int)$minutes_left; ?> <?php echo esc_html(cybersec_translate('min')); ?>)</span>
+                                </td>
+                                <td style="text-align:center;white-space:nowrap;">
                                     <a href="<?php echo esc_url(wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_unblock_temp=' . urlencode($ip)), 'cybersec_unblock_temp')); ?>" data-cp-row-action="unblock_temp" data-cp-row-value="<?php echo esc_attr($ip); ?>" data-cp-badge="cp-badge-temp" data-cp-kpi="cp-kpi-threats" class="button button-small">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                                             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                                             <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
-                                        </svg>
-                                        <?php echo esc_html(cybersec_translate('Unblock')); ?>
-                                    </a>
-                                    <a href="<?php echo esc_url(wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_block_offender=' . urlencode($ip)), 'cybersec_block_offender')); ?>" class="button button-small" style="background:var(--sw-danger);border-color:var(--sw-danger);color:#fff;" onclick="return confirm('<?php echo esc_js(cybersec_translate('Block /24 subnet permanently?')); ?>')">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                                        </svg><?php echo esc_html(cybersec_translate('Unblock')); ?>
+                                    </a><a href="<?php echo esc_url(wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_block_offender=' . urlencode($ip)), 'cybersec_block_offender')); ?>" class="button button-small" style="background:var(--sw-danger);border-color:var(--sw-danger);color:#fff;" onclick="return confirm('<?php echo esc_js(cybersec_translate('Block /24 subnet permanently?')); ?>')">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                                             <circle cx="12" cy="12" r="10"/>
                                             <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
-                                        </svg>
-                                        <?php echo esc_html(cybersec_translate('Block')); ?>
+                                        </svg><?php echo esc_html(cybersec_translate('Block')); ?>
                                     </a>
-                </div>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
@@ -1925,8 +1933,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     </span>
                 <?php else: ?>
                     <span class="cp-prot-badge cp-prot-badge--success">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        <?php echo esc_html(cybersec_translate('clean')); ?>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('clean')); ?>
                     </span>
                 <?php endif; ?>
             </span>
@@ -1968,10 +1975,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                         <thead>
                             <tr>
                                 <th>IP</th>
-                                <th style="width:90px;text-align:center;"><?php echo esc_html(cybersec_translate('Attempts')); ?></th>
+                                <th style="width:100px;text-align:center;"><?php echo esc_html(cybersec_translate('Attempts')); ?></th>
                                 <th style="width:90px;text-align:center;"><?php echo esc_html(cybersec_translate('Limit')); ?></th>
-                                <th style="width:200px;"><?php echo esc_html(cybersec_translate('Progress')); ?></th>
-                                <th style="width:110px;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
+                                <th style="width:210px;text-align:center;"><?php echo esc_html(cybersec_translate('Progress')); ?></th>
+                                <th style="width:130px;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1984,7 +1991,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                                 $is_active = isset($d['first']) && $d['first'] > $now_prot - $window_prot;
                             ?>
                             <tr>
-                                                                <td><div style="display:flex; align-items:center; gap:10px;">
+                                <td><div style="display:flex; align-items:center; gap:10px;">
                                     <code class="js-copy-ip" data-ip="<?php echo esc_attr($ip); ?>" title="<?php echo esc_attr(cybersec_translate('Click to copy IP')); ?>" style="min-width:130px; display:inline-block; cursor:pointer;"><?php echo esc_html($ip); ?></code>
                                     <?php if (!$is_active): ?>
                                         <span class="cp-prot-badge cp-prot-badge--warning" style="font-size:9px;padding:2px 6px; white-space:nowrap;"><?php echo esc_html(cybersec_translate('Inactive')); ?></span>
@@ -1992,16 +1999,15 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                                 </div></td>
                                 <td style="text-align:center;"><strong><?php echo (int)$attempts_prot; ?></strong></td>
                                 <td style="text-align:center;"><?php echo (int)$max_attempts_prot; ?></td>
-                                <td>
-                                    <div style="display:flex;align-items:center;gap:8px;">
-                                        <div style="height:8px;flex:1;max-width:120px;border-radius:4px;background:linear-gradient(to right, <?php echo esc_attr($bar_color); ?> 0 <?php echo (int)$pct; ?>%, var(--sw-input-bg) <?php echo (int)$pct; ?>% 100%);"></div>
+                                <td style="text-align:center;">
+                                    <div style="display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:165px;">
+                                        <div style="height:8px;flex:1;border-radius:4px;background:linear-gradient(to right, <?php echo esc_attr($bar_color); ?> 0 <?php echo (int)$pct; ?>%, var(--sw-input-bg) <?php echo (int)$pct; ?>% 100%);"></div>
                                         <span style="font-size:11px;color:var(--sw-text-secondary);white-space:nowrap;"><?php echo (int)$pct; ?>%</span>
                                     </div>
                                 </td>
                                 <td style="text-align:center;">
                                     <a href="<?php echo esc_url(wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_unblock_brute=' . urlencode($ip)), 'cybersec_unblock_brute')); ?>" class="button button-small" data-cp-row-action="unblock_brute" data-cp-row-value="<?php echo esc_attr($ip); ?>" data-cp-kpi="cp-kpi-threats" data-cp-badge="cp-brute-active-badge" data-cp-extra="cp-kpi-brute-count">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                                        <?php echo esc_html(cybersec_translate('Reset')); ?>
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><?php echo esc_html(cybersec_translate('Reset')); ?>
                                     </a>
                                 </td>
                             </tr>
@@ -2023,8 +2029,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
             <?php if (!empty($brute_history)): ?>
                 <div style="margin-top:20px; padding-top:20px; border-top:1px dashed var(--sw-border-light);">
                     <h4 style="margin:0 0 10px 0; font-size:12px; color:var(--sw-text-bright); text-transform:uppercase;">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:1.5px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <?php echo esc_html(cybersec_translate('Last blocked brute force attempts')); ?>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><?php echo esc_html(cybersec_translate('Last blocked brute force attempts')); ?>
                     </h4>
                     <div class="cp-prot-table-wrap" style="max-height:220px;">
                         <table class="wp-list-table widefat fixed striped">
@@ -2073,11 +2078,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
             <div class="cp-prot-actions">
                 <button type="button" class="button button-small js-clear-brute" data-target="sw-brute-active">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:3px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" >
                         <polyline points="3 6 5 6 21 6"/>
                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                    </svg>
-                    <?php echo esc_html(cybersec_translate('Clear Statistics')); ?>
+                    </svg><?php echo esc_html(cybersec_translate('Clear Statistics')); ?>
                 </button>
             </div>
         </div>
@@ -2093,7 +2097,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
     <!-- ========== 5.1 WHITELIST MANAGEMENT ========== -->
     <div class="card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><?php echo esc_html(cybersec_translate('Whitelist')); ?></h2>
+        <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><?php echo esc_html(cybersec_translate('Whitelist')); ?></h2>
         <p style="color:var(--sw-text-secondary);font-size:13px;margin-bottom:16px;"><?php echo esc_html(cybersec_translate('Manage whitelisted IPs, subnets, hostnames, User-Agents, and URL paths. Whitelisted items bypass all security checks.')); ?></p>
         <form method="post" autocomplete="off"><?php wp_nonce_field('cybersec_action','cybersec_nonce'); ?>
             <div class="sw-setting-block-card">
@@ -2102,8 +2106,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px;">
                     <div style="background:var(--sw-success-light);border:2px solid var(--sw-success-border);border-radius:var(--sw-radius);padding:14px 16px;">
                         <strong style="color:var(--sw-success);">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="20 6 9 17 4 12"/></svg>
-                            <?php echo esc_html(cybersec_translate('Automatic Whitelist')); ?>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Automatic Whitelist')); ?>
                         </strong>
                         <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);">
                             <strong><?php echo esc_html(cybersec_translate('Server IP')); ?> (<?php echo esc_html($sip); ?>)</strong> — <?php echo esc_html(cybersec_translate('added automatically.')); ?><br>
@@ -2113,8 +2116,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     </div>
                     <div style="background:var(--sw-info-light);border:2px solid var(--sw-info-border);border-radius:var(--sw-radius);padding:14px 16px;">
                         <strong style="color:var(--sw-info);">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                            <?php echo esc_html(cybersec_translate('Manual Whitelist')); ?>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><?php echo esc_html(cybersec_translate('Manual Whitelist')); ?>
                         </strong>
                         <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);">
                             <strong><?php echo esc_html(cybersec_translate('IP Address')); ?></strong> — <?php echo esc_html(cybersec_translate('specific IP.')); ?><br>
@@ -2129,8 +2131,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                 <!-- Add to Whitelist Form -->
                 <div style="margin-top:16px;">
                     <h4>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><polyline points="20 6 9 17 4 12"/></svg>
-                        <?php echo esc_html(cybersec_translate('Add to Whitelist')); ?>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Add to Whitelist')); ?>
                     </h4>
                     <p style="margin:4px 0 10px 0;font-size:12px;color:var(--sw-danger);line-height:1.5;">
                         <?php echo esc_html(cybersec_translate('Add only your own IPs or verified services. Never whitelist an attacker IP from the blocked log — it will be unblocked immediately.')); ?>
@@ -2158,8 +2159,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                         </tr>
                     </table>
                     <button type="submit" name="cybersec_add_whitelist" class="button button-primary" style="margin-top:8px;">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="20 6 9 17 4 12"/></svg>
-                        <?php echo esc_html(cybersec_translate('Add')); ?>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Add')); ?>
                     </button>
                 </div>
 
@@ -2168,8 +2168,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                 <!-- Current Whitelist -->
                 <div style="margin-top:16px;">
                     <h4>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        <?php echo esc_html(cybersec_translate('Current Whitelist')); ?>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><?php echo esc_html(cybersec_translate('Current Whitelist')); ?>
                     </h4>
 
                     <?php
@@ -2181,8 +2180,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <!-- Automatic Whitelist -->
                     <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;margin-bottom:16px;">
                         <strong style="color:var(--sw-success);">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="20 6 9 17 4 12"/></svg>
-                            <?php echo esc_html(cybersec_translate('Automatic Whitelist')); ?>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Automatic Whitelist')); ?>
                         </strong>
                         <table class="wp-list-table widefat fixed striped" style="margin-top:8px;">
                             <thead>
@@ -2208,13 +2206,12 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <?php $manual_entries = array_filter($wl, function($i) { return !cybersec_is_server_ip($i['value']); }); $manual_count = count($manual_entries); ?>
                     <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
                         <strong style="color:var(--sw-info);">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                            <?php echo esc_html(cybersec_translate('Manual Whitelist')); ?> (<?php echo (int)$manual_count; ?> <?php echo esc_html(cybersec_translate('total')); ?>)
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><?php echo esc_html(cybersec_translate('Manual Whitelist')); ?> (<?php echo (int)$manual_count; ?> <?php echo esc_html(cybersec_translate('total')); ?>)
                         </strong>
                         <?php if(empty($manual_entries)): ?>
                             <p style="color:var(--sw-text-secondary);margin-top:8px;text-align:center;padding:20px;"><?php echo esc_html(cybersec_translate('No manual entries yet.')); ?></p>
                         <?php else: ?>
-                            <input type="text" placeholder="<?php echo esc_attr(cybersec_translate('Search by IP, reason or UA...')); ?>" autocomplete="off" class="cp-prot-search js-table-search" data-target="sw-whitelist-manual-wrap" style="margin-top:10px;margin-bottom:4px;">
+                            <input type="text" placeholder="<?php echo esc_attr(cybersec_translate('Search by IP, reason or UA...')); ?>" onkeyup="cpFilterTableRows('sw-manual-wl-tbody', this.value)" autocomplete="off" class="cp-prot-search js-table-search" data-target="sw-whitelist-manual-wrap" style="margin-top:10px;margin-bottom:4px;">
                             <div id="sw-whitelist-manual-wrap" class="cp-prot-table-wrap" style="<?php echo $manual_count > 5 ? 'max-height:500px;' : ''; ?>margin-top:8px;">
                                 <table class="wp-list-table widefat fixed striped cp-has-actions" style="margin:0;">
                                     <thead style="position:sticky;top:0;z-index:2;">
@@ -2222,10 +2219,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                                             <th style="width:110px;"><?php echo esc_html(cybersec_translate('Type')); ?></th>
                                             <th><?php echo esc_html(cybersec_translate('Value')); ?></th>
                                             <th><?php echo esc_html(cybersec_translate('Note')); ?></th>
-                                            <th style="width:100px;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
+                                            <th style="width:100px;text-align:center;"><?php echo esc_html(cybersec_translate('Actions')); ?></th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody id="sw-manual-wl-tbody">
                                         <?php foreach($wl as $idx => $item): if(cybersec_is_server_ip($item['value'])) continue; ?>
                                         <tr>
                                             <td><span class="cp-prot-badge cp-prot-badge--info"><?php echo esc_html($item['type']); ?></span></td>
@@ -2233,8 +2230,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                                             <td style="font-size:11px;"><?php echo esc_html($item['note']); ?></td>
                                             <td>
                                                 <a href="<?php echo esc_url(wp_nonce_url(admin_url('admin.php?page=cyber-security&cybersec_wl_remove=' . $idx), 'cybersec_wl_remove')); ?>" data-cp-row-action="wl_remove" data-cp-row-value="<?php echo esc_attr($idx); ?>" class="button button-small" style="color:var(--sw-danger);">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-                                                    <?php echo esc_html(cybersec_translate('Delete')); ?>
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Delete')); ?>
                                                 </a>
                                             </td>
                                         </tr>
@@ -2258,20 +2254,19 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 <div id="tab-settings" role="tabpanel" aria-labelledby="cp-tab-settings" class="sw-tab" style="display:<?php echo $active_tab==='settings'?'block':'none';?>;">
 
     <div class="card" id="sw-settings-card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:2px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><?php echo esc_html(cybersec_translate('Main Settings')); ?></h2>
+        <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><?php echo esc_html(cybersec_translate('Main Settings')); ?></h2>
                 <div style="display:flex;justify-content:flex-end;margin:-6px 0 12px 0;">
     <button type="submit" form="cybersec-main-settings-form" name="cybersec_save_settings" class="button button-primary ">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-        <?php echo esc_html(cybersec_translate('Save Settings')); ?>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><?php echo esc_html(cybersec_translate('Save Settings')); ?>
     </button>
 </div>
-<form method="post" id="cybersec-main-settings-form" autocomplete="off" onsubmit="window.location.hash = 'tab-settings';"><?php wp_nonce_field('cybersec_action','cybersec_nonce'); ?>
+<form method="post" id="cybersec-main-settings-form" autocomplete="off"><?php wp_nonce_field('cybersec_action','cybersec_nonce'); ?>
 
         <!-- Main settings: interface language, auto-unblock, log retention -->
     <!-- ========== 6.1 LANGUAGE / AUTO-UNBLOCK / LOG CLEANUP ========== -->
         <div class="sw-settings-grid sw-settings-grid--auto-fill" style="margin-bottom:22px;">
             <div class="sw-settings-card">
-                <h4><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:1px;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><?php echo esc_html(cybersec_translate('Language')); ?></h4>
+                <h4><?php echo esc_html(cybersec_translate('Language')); ?></h4>
                 <p><?php echo esc_html(cybersec_translate('Select the plugin interface language. "Auto" uses your WordPress language settings.')); ?></p>
                 <div style="position:relative;display:inline-block;">
                     <select name="cybersec_language" id="cybersec_language_select" style="min-width:200px;padding:8px 32px 8px 12px;appearance:none;-webkit-appearance:none;-moz-appearance:none;background:var(--sw-input-bg);color:var(--sw-accent);border:2px solid var(--sw-input-border);border-radius:var(--sw-radius-sm);font-family:var(--sw-font-mono);font-size:0.76rem;cursor:pointer;">
@@ -2283,13 +2278,13 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                 </div>
             </div>
             <div class="sw-settings-card">
-                <h4><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:1px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><?php echo esc_html(cybersec_translate('Auto-Unblock')); ?></h4>
+                <h4><?php echo esc_html(cybersec_translate('Auto-Unblock')); ?></h4>
                 <p><?php echo esc_html(cybersec_translate('How many minutes before temporarily blocked IPs are automatically unblocked. Set 0 to disable auto-unblock — then IPs will be blocked forever and can only be unblocked manually.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: 30 minutes.')); ?></strong></p>
                 <label style="display:block;margin-bottom:4px;font-weight:500;"><?php echo esc_html(cybersec_translate('Auto-unblock after')); ?></label>
                 <div style="display:flex;align-items:center;gap:8px;"><input type="number" name="cybersec_auto_unblock" value="<?php echo (int)($st['auto_unblock_minutes'] ?? 30); ?>" min="0" max="43200" style="width:100px;"><strong><?php echo esc_html(cybersec_translate('minutes')); ?></strong></div>
             </div>
             <div class="sw-settings-card">
-                <h4><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:4px;position:relative;top:1px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><?php echo esc_html(cybersec_translate('Auto-Clean Logs')); ?></h4>
+                <h4><?php echo esc_html(cybersec_translate('Auto-Clean Logs')); ?></h4>
                 <p><?php echo esc_html(cybersec_translate('Automatically delete logs and statistics older than the specified number of days. 0 = disable (logs will accumulate).')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: 30 days.')); ?></strong></p>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span><?php echo esc_html(cybersec_translate('Delete logs older than')); ?></span><input type="number" name="cybersec_auto_clean_logs_days" value="<?php echo (int)($st['auto_clean_logs_days'] ?? 30); ?>" min="0" max="365" style="width:80px;"><span><?php echo esc_html(cybersec_translate('days')); ?></span></div>
             </div>
@@ -2299,7 +2294,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
     <!-- ========== 6.2 EMAIL NOTIFICATIONS ========== -->
         <div class="sw-setting-block">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
-                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><?php echo esc_html(cybersec_translate('Email Notifications')); ?></strong>
+                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><?php echo esc_html(cybersec_translate('Email Notifications')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Manage all plugin email notifications. Emails are sent to')); ?> <strong><?php echo esc_html(cybersec_get_blocked_email()); ?></strong>.</p>
                 <div style="margin-top:10px;">
                     <label><input type="checkbox" name="cybersec_alert_enabled" value="1" <?php checked($st['alert_enabled'], 1); ?>> <?php echo esc_html(cybersec_translate('Attack spike notifications')); ?></label>
@@ -2322,7 +2317,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     </div>
                     <p style="font-size:10px;color:var(--sw-text-secondary);margin:6px 0 0 0;"><?php echo esc_html(cybersec_translate('Leave the address empty to use the WordPress admin email.')); ?></p>
 
-                    <p style="font-size:10px;color:var(--sw-warning);margin:8px 0 0 24px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg><?php echo esc_html(cybersec_translate('Weekly security reports and file change notifications are available in the PRO version.')); ?> <a href="https://cyberpulse-security.com/#pricing" target="_blank" style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Upgrade to PRO')); ?> →</a></p>
+                    <p style="font-size:10px;color:var(--sw-warning);margin:8px 0 0 24px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg><?php echo esc_html(cybersec_translate('Weekly security reports and file change notifications are available in the PRO version.')); ?> <a href="https://cyberpulse-security.com/#pricing" target="_blank" style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Upgrade to PRO')); ?> →</a></p>
                 </div>
             </div>
         </div>
@@ -2331,16 +2326,14 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
     <!-- ========== 6.3 REFERER CHECK ========== -->
         <div class="sw-setting-block">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
-                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><?php echo esc_html(cybersec_translate('Referer Check')); ?></strong>
+                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><?php echo esc_html(cybersec_translate('Referer Check')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Rate-limits visitors who request pages without a Referer: too many requests or repeated hits on the same page lead to a block. Normal navigation inside the site carries a Referer and is not counted. Protects against parsing and scraping.')); ?> <strong><?php echo esc_html(cybersec_translate('Note:')); ?></strong> <?php echo esc_html(cybersec_translate('works on every page except the home page.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: enabled, moderate mode.')); ?></strong></p>
                 <label style="margin-top:10px;display:block;"><input type="checkbox" name="cybersec_referer_safe_check" value="1" <?php checked($rs,1);?>> <?php echo esc_html(cybersec_translate('Enable Referer check')); ?></label>
                 <div style="background:var(--sw-info-light);border:2px solid var(--sw-info-border);border-radius:var(--sw-radius);padding:14px 16px;margin-top:12px;">
-                    <strong style="color:var(--sw-info);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Sensitivity Thresholds')); ?></strong>
+                    <strong style="color:var(--sw-info);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><?php echo esc_html(cybersec_translate('Sensitivity Thresholds')); ?></strong>
                     <p style="margin:4px 0 0 0;font-size:12px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Configure Referer check sensitivity. If any threshold is exceeded, the IP is blocked. Use presets for quick setup.')); ?></p>
-                    <div style="display:flex;gap:8px;margin:10px 0;">
-                        <button type="button" class="button button-small preset-btn" data-mode="strict" style="background:var(--sw-danger-light);border-color:var(--sw-danger-border);color:var(--sw-danger);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><?php echo esc_html(cybersec_translate('Strict')); ?></button>
-                        <button type="button" class="button button-small preset-btn" data-mode="medium" style="background:var(--sw-warning-light);border-color:var(--sw-warning-border);color:var(--sw-warning);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></svg><?php echo esc_html(cybersec_translate('Moderate')); ?></button>
-                        <button type="button" class="button button-small preset-btn" data-mode="soft" style="background:var(--sw-success-light);border-color:var(--sw-success-border);color:var(--sw-success);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><path d="M17.1 19.5c-2.8 2.8-7.4 2.8-10.2 0-2.8-2.8-2.8-7.4 0-10.2 2.8-2.8 7.4-2.8 10.2 0"/><path d="M22 12c0-5.5-4.5-10-10-10S2 6.5 2 12s4.5 10 10 10"/></svg><?php echo esc_html(cybersec_translate('Soft')); ?></button>
+                    <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;">
+                        <button type="button" class="button button-small preset-btn" data-mode="strict" style="background:var(--sw-danger-light);border-color:var(--sw-danger-border);color:var(--sw-danger);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><?php echo esc_html(cybersec_translate('Strict')); ?></button><button type="button" class="button button-small preset-btn" data-mode="medium" style="background:var(--sw-warning-light);border-color:var(--sw-warning-border);color:var(--sw-warning);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></svg><?php echo esc_html(cybersec_translate('Moderate')); ?></button><button type="button" class="button button-small preset-btn" data-mode="soft" style="background:var(--sw-success-light);border-color:var(--sw-success-border);color:var(--sw-success);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M17.1 19.5c-2.8 2.8-7.4 2.8-10.2 0-2.8-2.8-2.8-7.4 0-10.2 2.8-2.8 7.4-2.8 10.2 0"/><path d="M22 12c0-5.5-4.5-10-10-10S2 6.5 2 12s4.5 10 10 10"/></svg><?php echo esc_html(cybersec_translate('Soft')); ?></button>
                     </div>
                     <table class="form-table" style="margin:0;">
                         <tr><th style="width:180px;vertical-align:top;"><?php echo esc_html(cybersec_translate('Block history')); ?></th><td><input type="number" name="cybersec_referer_history_threshold" value="<?php echo (int)($rs_defaults['history_threshold'] ?? 1); ?>" min="0" max="100" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('or more')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block IPs that have had this many temporary blocks previously (0 = don\'t check history).')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 1.')); ?></strong></span></td></tr>
@@ -2357,7 +2350,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
     <!-- ========== 6.4 HIDE WORDPRESS / HARDENING ========== -->
 <div class="sw-setting-block" style="margin-top:16px;">
     <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
-        <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><?php echo esc_html(cybersec_translate('Hide WordPress')); ?></strong>
+        <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><?php echo esc_html(cybersec_translate('Hide WordPress')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Comprehensive protection against CMS detection and vulnerability scanning. Hides system files, WordPress version, login error details, protects REST API, and disables dangerous XML-RPC functions.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: all enabled.')); ?></strong></p>
 
         <div class="sw-settings-grid sw-settings-grid--auto-fill" style="margin-top:10px;">
@@ -2482,7 +2475,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Comprehensive login page protection: brute force protection.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: enabled.')); ?></strong></p>
 
         <div class="sw-settings-grid" style="margin-top:10px;">
-            <div class="sw-settings-card"><h4><span class="sw-icon-text"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><?php echo esc_html(cybersec_translate('Brute Force Protection')); ?></span> <span class="sw-status <?php echo $st['brute_enabled'] ? 'sw-status-active' : 'sw-status-inactive'; ?>"><?php echo $st['brute_enabled'] ? esc_html(cybersec_translate('Enabled')) : esc_html(cybersec_translate('Disabled')); ?></span></h4><p><?php echo esc_html(cybersec_translate('Protects wp-login.php, xmlrpc.php and /wp-admin/ from password guessing. After the limit, a single IP gets a temporary block; when 3 or more addresses of the same /24 send credentials, the subnet is banned permanently.')); ?></p><label style="margin-top:8px;display:block;"><input type="checkbox" name="cybersec_brute_enabled" value="1" <?php checked($st['brute_enabled'],1);?>> <?php echo esc_html(cybersec_translate('Enable brute force protection')); ?></label><div style="margin-top:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span><?php echo esc_html(cybersec_translate('Maximum')); ?></span><input type="number" name="cybersec_brute_max" value="<?php echo (int)$st['brute_max_attempts'];?>" min="1" max="100" style="width:70px;"><span><?php echo esc_html(cybersec_translate('attempts in')); ?></span><input type="number" name="cybersec_brute_window" value="<?php echo (int)$st['brute_window_minutes'];?>" min="1" max="1440" style="width:70px;"><span><?php echo esc_html(cybersec_translate('minutes')); ?></span></div><p style="font-size:11px;color:var(--sw-text-secondary);margin-top:6px;"><strong><?php echo esc_html(cybersec_translate('Recommended:')); ?></strong> 5 <?php echo esc_html(cybersec_translate('attempts in 15 minutes.')); ?></p></div>
+            <div class="sw-settings-card"><h4><?php echo esc_html(cybersec_translate('Brute Force Protection')); ?> <span class="sw-status <?php echo $st['brute_enabled'] ? 'sw-status-active' : 'sw-status-inactive'; ?>"><?php echo $st['brute_enabled'] ? esc_html(cybersec_translate('Enabled')) : esc_html(cybersec_translate('Disabled')); ?></span></h4><p><?php echo esc_html(cybersec_translate('Protects wp-login.php, xmlrpc.php and /wp-admin/ from password guessing. After the limit, a single IP gets a temporary block; when 3 or more addresses of the same /24 send credentials, the subnet is banned permanently.')); ?></p><label style="margin-top:8px;display:block;"><input type="checkbox" name="cybersec_brute_enabled" value="1" <?php checked($st['brute_enabled'],1);?>> <?php echo esc_html(cybersec_translate('Enable brute force protection')); ?></label><div style="margin-top:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span><?php echo esc_html(cybersec_translate('Maximum')); ?></span><input type="number" name="cybersec_brute_max" value="<?php echo (int)$st['brute_max_attempts'];?>" min="1" max="100" style="width:70px;"><span><?php echo esc_html(cybersec_translate('attempts in')); ?></span><input type="number" name="cybersec_brute_window" value="<?php echo (int)$st['brute_window_minutes'];?>" min="1" max="1440" style="width:70px;"><span><?php echo esc_html(cybersec_translate('minutes')); ?></span></div><p style="font-size:11px;color:var(--sw-text-secondary);margin-top:6px;"><strong><?php echo esc_html(cybersec_translate('Recommended:')); ?></strong> 5 <?php echo esc_html(cybersec_translate('attempts in 15 minutes.')); ?></p></div>
         </div>
     </div>
 </div>
@@ -2491,10 +2484,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
     <!-- ========== 6.6 SCANNER DETECTION / URL FIREWALL ========== -->
         <div class="sw-setting-block">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
-                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg><?php echo esc_html(cybersec_translate('Scanner Detection and URL Firewall')); ?></strong>
+                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><?php echo esc_html(cybersec_translate('Scanner Detection and URL Firewall')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Catches vulnerability scanners by bursts of 404 errors and closes chosen paths manually. Rate limiting is configured in the block below.')); ?></p>
-                <div style="background:var(--sw-success-light);border:2px solid var(--sw-success-border);border-radius:var(--sw-radius);padding:14px 16px;margin-top:12px;"><strong style="color:var(--sw-success);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Automatic Scanner Detection')); ?></strong><p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Blocks IPs with a large number of 404 errors in a short time — a sign of vulnerability scanning. When the limit is exceeded, the IP is blocked')); ?> <strong><?php echo esc_html(cybersec_translate('forever')); ?></strong>.</p><label style="margin-top:10px;display:block;"><input type="checkbox" name="cybersec_404_enabled" value="1" <?php checked($st['404_detection_enabled'] ?? 1, 1); ?>> <?php echo esc_html(cybersec_translate('Enable automatic scanner detection')); ?></label><div style="margin-top:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span><?php echo esc_html(cybersec_translate('Block at')); ?></span><input type="number" name="cybersec_404_threshold" value="<?php echo (int)($st['404_threshold'] ?? 10); ?>" min="1" max="100" style="width:70px;"><span><?php echo esc_html(cybersec_translate('404 errors in')); ?></span><input type="number" name="cybersec_404_window" value="<?php echo (int)($st['404_window'] ?? 5); ?>" min="1" max="60" style="width:70px;"><span><?php echo esc_html(cybersec_translate('minutes')); ?></span></div></div>
-                <div style="background:var(--sw-info-light);border:2px solid var(--sw-info-border);border-radius:var(--sw-radius);padding:14px 16px;margin-top:12px;"><strong style="color:var(--sw-info);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><?php echo esc_html(cybersec_translate('Manual URL Blocking (URL Firewall)')); ?></strong><p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Blocks access to specified URL paths. Useful for closing specific files, folders, or API endpoints. One path per line.')); ?></p><label style="margin-top:10px;display:block;"><input type="checkbox" name="cybersec_url_firewall_enabled" value="1" <?php checked($st['url_firewall_enabled'] ?? 0, 1); ?>> <?php echo esc_html(cybersec_translate('Enable URL Firewall')); ?></label><div style="margin-top:10px;"><textarea name="cybersec_url_firewall_patterns" rows="5" style="width:100%;max-width:600px;font-family:monospace;font-size:12px;" placeholder="/wp-json/some-api&#10;/old-page&#10;wp-config-backup"><?php echo esc_textarea($st['url_firewall_patterns'] ?? ''); ?></textarea><p style="font-size:11px;color:var(--sw-text-secondary);margin-top:4px;"><?php echo esc_html(cybersec_translate('One path per line. Any URL containing the specified fragment is blocked.')); ?></p></div></div>
+                <div style="background:var(--sw-success-light);border:2px solid var(--sw-success-border);border-radius:var(--sw-radius);padding:14px 16px;margin-top:12px;"><strong style="color:var(--sw-success);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Automatic Scanner Detection')); ?></strong><p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Blocks IPs with a large number of 404 errors in a short time — a sign of vulnerability scanning. When the limit is exceeded, the IP is blocked')); ?> <strong><?php echo esc_html(cybersec_translate('forever')); ?></strong>.</p><label style="margin-top:10px;display:block;"><input type="checkbox" name="cybersec_404_enabled" value="1" <?php checked($st['404_detection_enabled'] ?? 1, 1); ?>> <?php echo esc_html(cybersec_translate('Enable automatic scanner detection')); ?></label><div style="margin-top:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span><?php echo esc_html(cybersec_translate('Block at')); ?></span><input type="number" name="cybersec_404_threshold" value="<?php echo (int)($st['404_threshold'] ?? 10); ?>" min="1" max="100" style="width:70px;"><span><?php echo esc_html(cybersec_translate('404 errors in')); ?></span><input type="number" name="cybersec_404_window" value="<?php echo (int)($st['404_window'] ?? 5); ?>" min="1" max="60" style="width:70px;"><span><?php echo esc_html(cybersec_translate('minutes')); ?></span></div></div>
+                <div style="background:var(--sw-info-light);border:2px solid var(--sw-info-border);border-radius:var(--sw-radius);padding:14px 16px;margin-top:12px;"><strong style="color:var(--sw-info);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><?php echo esc_html(cybersec_translate('Manual URL Blocking (URL Firewall)')); ?></strong><p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Blocks access to specified URL paths. Useful for closing specific files, folders, or API endpoints. One path per line.')); ?></p><label style="margin-top:10px;display:block;"><input type="checkbox" name="cybersec_url_firewall_enabled" value="1" <?php checked($st['url_firewall_enabled'] ?? 0, 1); ?>> <?php echo esc_html(cybersec_translate('Enable URL Firewall')); ?></label><div style="margin-top:10px;"><textarea name="cybersec_url_firewall_patterns" rows="5" style="width:100%;max-width:600px;font-family:monospace;font-size:12px;" placeholder="/wp-json/some-api&#10;/old-page&#10;wp-config-backup"><?php echo esc_textarea($st['url_firewall_patterns'] ?? ''); ?></textarea><p style="font-size:11px;color:var(--sw-text-secondary);margin-top:4px;"><?php echo esc_html(cybersec_translate('One path per line. Any URL containing the specified fragment is blocked.')); ?></p></div></div>
             </div>
         </div>
 
@@ -2502,12 +2495,12 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
     <!-- ========== 6.7 FLOOD / DDOS ========== -->
         <div class="sw-setting-block">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
-                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="13 2 9 10 12 10 8 18"/></svg><?php echo esc_html(cybersec_translate('Flood and DDoS Protection')); ?></strong>
+                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><?php echo esc_html(cybersec_translate('Flood and DDoS Protection')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Two levels in the free version: Basic — per-IP request rate limiting; Anti-Slowloris — automatic blocking of slow connections. Enhanced DDoS protection is available in PRO.')); ?></p>
 
                 <!-- ============ BASIC LEVEL ============ -->
                 <div style="background:var(--sw-success-light);border:2px solid var(--sw-success-border);border-radius:var(--sw-radius);padding:14px 16px;margin-top:12px;">
-                    <strong style="color:var(--sw-success);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Basic Level (Rate Limiting)')); ?></strong>
+                    <strong style="color:var(--sw-success);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('Basic Level (Rate Limiting)')); ?></strong>
                     <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Limits the number of requests from one IP to the entire site within a specified time interval. Protects against DDoS attacks and aggressive scraping. After 3 repeated violations, the subnet is automatically permanently banned.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: enabled, 40 requests per 60 seconds.')); ?></strong></p>
 
                     <label style="margin-top:10px;display:block;"><input type="checkbox" name="cybersec_rate_limiting_enabled" value="1" <?php checked($st['rate_limiting_enabled'],1);?>> <?php echo esc_html(cybersec_translate('Enable basic protection')); ?></label>
@@ -2537,7 +2530,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
                 <!-- ============ ANTI-SLOWLORIS ============ -->
                 <div style="background:var(--sw-info-light);border:2px solid var(--sw-info-border);border-radius:var(--sw-radius);padding:14px 16px;margin-top:12px;">
-                    <strong style="color:var(--sw-info);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:1.5px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><?php echo esc_html(cybersec_translate('Anti-Slowloris Protection')); ?></strong>
+                    <strong style="color:var(--sw-info);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><?php echo esc_html(cybersec_translate('Anti-Slowloris Protection')); ?></strong>
                     <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Automatically tracks and blocks slow connections (Slowloris attacks). Works automatically when enhanced DDoS protection is enabled. IP is blocked when exceeding')); ?> <strong><?php echo esc_html(cybersec_translate('20 simultaneous connections')); ?></strong>.</p>
                 </div>
             </div>
@@ -2550,12 +2543,9 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                 <div class="sw-settings-card">
                     <h4 style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
                         <span style="display:inline-flex; align-items:center; gap:6px;">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--sw-accent);">
-                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                                <circle cx="12" cy="10" r="2"/>
-                                <path d="M12 12v3"/>
-                            </svg>
-                            <?php echo esc_html(cybersec_translate('AI Scraping Protection')); ?>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--sw-accent);">
+                                <rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>
+                            </svg><?php echo esc_html(cybersec_translate('AI Scraping Protection')); ?>
                         </span>
                     </h4>
 
@@ -2609,13 +2599,9 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     <div style="margin-top:16px; padding-top:16px; border-top:1px dashed var(--sw-border-light);">
                         <h4 style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; font-size:12px; margin-bottom:8px; gap:8px;">
                             <span style="display:inline-flex; align-items:center; gap:6px;">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--sw-warning);">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                    <polyline points="14 2 14 8 20 8"/>
-                                    <line x1="16" y1="13" x2="8" y2="13"/>
-                                    <line x1="16" y1="17" x2="8" y2="17"/>
-                                </svg>
-                                <?php echo esc_html(cybersec_translate('.htaccess Protection (Web-Server Level)')); ?>
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--sw-accent);">
+                                    <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>
+                                </svg><?php echo esc_html(cybersec_translate('.htaccess Protection (Web-Server Level)')); ?>
                             </span>
 
                                 <?php if (!$cp_server_supports): ?>
@@ -2640,12 +2626,12 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                             </div>
                         <?php elseif (!$cp_server_supports): ?>
                             <div style="background:var(--sw-warning-light);border:2px solid var(--sw-warning-border);border-radius:var(--sw-radius);padding:10px 14px;margin-bottom:12px;font-size:11px;line-height:1.5;">
-                                <strong style="color:var(--sw-warning);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.125em;"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg> <?php echo esc_html(cybersec_translate('Your server does not use .htaccess.')); ?></strong><br>
+                                <strong style="color:var(--sw-warning);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg><?php echo esc_html(cybersec_translate('Your server does not use .htaccess.')); ?></strong><br>
                                 <?php echo esc_html(cybersec_translate('Detected server: nginx or another non-Apache stack. .htaccess rules will be ignored. AI bots and sensitive files are still protected at the PHP level. For server-level blocking on nginx, add equivalent rules to your nginx config manually.')); ?>
                             </div>
                         <?php else: ?>
                             <div style="background:var(--sw-warning-light);border:2px solid var(--sw-warning-border);border-radius:var(--sw-radius);padding:10px 14px;margin-bottom:12px;font-size:11px;line-height:1.5;">
-                                <strong style="color:var(--sw-warning);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.125em;"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg> <?php echo esc_html(cybersec_translate('.htaccess is not writable.')); ?></strong><br>
+                                <strong style="color:var(--sw-warning);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg><?php echo esc_html(cybersec_translate('.htaccess is not writable.')); ?></strong><br>
                                 <?php echo esc_html(cybersec_translate('CyberPulse cannot write to .htaccess on this host. Check file permissions (typically 644) or contact your hosting provider. AI bots are still blocked at the PHP level.')); ?>
                             </div>
                         <?php endif; ?>
@@ -2670,16 +2656,16 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
         <!-- Bot Detection -->
         <div class="sw-setting-block">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
-                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><path d="M8 11h6"/><circle cx="11" cy="11" r="2"/></svg><?php echo esc_html(cybersec_translate('Bot Detection')); ?></strong>
-                <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Fine-tune automatic request detection parameters.')); ?> <strong><?php echo esc_html(cybersec_translate('Disable only if you are sure of the consequences.')); ?></strong> <?php echo esc_html(cybersec_translate('Each parameter blocks a specific type of suspicious activity.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: all')); ?> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;"><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('checks enabled')); ?>, <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:2px;position:relative;top:1.5px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> — <?php echo esc_html(cybersec_translate('as needed.')); ?></strong></p>
+                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><?php echo esc_html(cybersec_translate('Bot Detection')); ?></strong>
+                <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Fine-tune automatic request detection parameters.')); ?> <strong><?php echo esc_html(cybersec_translate('Disable only if you are sure of the consequences.')); ?></strong> <?php echo esc_html(cybersec_translate('Each parameter blocks a specific type of suspicious activity.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: all')); ?> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('checks enabled')); ?>, <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>— <?php echo esc_html(cybersec_translate('as needed.')); ?></strong></p>
                 <div style="overflow-x:auto;margin-top:10px;">
                     <input type="hidden" name="cybersec_bot_options_submitted" value="1">
                     <table class="wp-list-table widefat fixed striped cp-bot-detection-table">
                         <thead>
                             <tr>
                                 <th style="padding:10px;width:200px;"><?php echo esc_html(cybersec_translate('Parameter')); ?></th>
-                                <th style="width:50px;text-align:center;"><?php echo esc_html(cybersec_translate('On')); ?></th>
-                                <th style="width:180px;"><?php echo esc_html(cybersec_translate('Recommendation')); ?></th>
+                                <th style="width:76px;text-align:center;"><?php echo esc_html(cybersec_translate('On')); ?></th>
+                                <th style="width:170px;text-align:center;"><?php echo esc_html(cybersec_translate('Recommendation')); ?></th>
                                 <th><?php echo esc_html(cybersec_translate('Description')); ?></th>
                             </tr>
                         </thead>
@@ -2687,13 +2673,13 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                             <tr>
                                 <td><strong><?php echo esc_html(cybersec_translate('Empty User-Agent')); ?></strong></td>
                                 <td style="text-align:center;"><input type="checkbox" name="cybersec_bot_empty_user_agent" value="1" <?php checked($bo['empty_user_agent'],1); ?>></td>
-                                <td><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
+                                <td style="text-align:center;"><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
                                 <td><?php echo esc_html(cybersec_translate('Blocks requests without User-Agent.')); ?> <strong><?php echo esc_html(cybersec_translate('Every browser')); ?></strong> (Chrome, Firefox, Safari, Edge, Opera) <strong><?php echo esc_html(cybersec_translate('must')); ?></strong> <?php echo esc_html(cybersec_translate('send User-Agent by HTTP standard. If User-Agent is missing — this is 100% a bot, script, or command-line tool:')); ?> <code>curl</code>, <code>wget</code>, <code>python-requests</code>, <code>Go-http-client</code>, <code>axios</code>, <code>node-fetch</code>. <?php echo esc_html(cybersec_translate('Safe to always enable.')); ?> <?php echo esc_html(cybersec_translate('A User-Agent shorter than 5 characters counts as missing.')); ?></td>
                             </tr>
                             <tr>
                                 <td><strong><?php echo esc_html(cybersec_translate('User-Agent Anomalies')); ?></strong></td>
                                 <td style="text-align:center;"><input type="checkbox" name="cybersec_bot_user_agent_anomalies" value="1" <?php checked($bo['user_agent_anomalies'],1); ?>></td>
-                                <td><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
+                                <td style="text-align:center;"><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
                                 <td>
                                     <?php echo wp_kses_post(cybersec_translate('Catches a fake User-Agent by contradictions: impossible versions (for example, Windows NT 11), an old Chrome paired with headers that did not exist back then (<code>Sec-CH-UA</code>, <code>Sec-Fetch-*</code>), a broken <code>Win64; x64</code> token, or a UA shorter than 15 / longer than 500 characters.')); ?><br>
                                     <?php echo wp_kses_post(cybersec_translate('Automation libraries and scanners are caught by name — <code>curl/</code>, <code>python-requests</code>, <code>HeadlessChrome</code>, <code>okhttp/</code>, <code>sqlmap</code>, <code>zgrab</code> and similar — including a few old Chrome builds that scraper farms reuse verbatim.')); ?>
@@ -2702,13 +2688,13 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                             <tr>
                                 <td><strong><?php echo esc_html(cybersec_translate('Fake Referer')); ?></strong></td>
                                 <td style="text-align:center;"><input type="checkbox" name="cybersec_bot_fake_referer" value="1" <?php checked($bo['fake_referer'],1); ?>></td>
-                                <td><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
+                                <td style="text-align:center;"><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
                                 <td><?php echo esc_html(cybersec_translate('Blocks forged Referer headers: a broken double protocol')); ?> (<code>http://http://…</code>) <?php echo esc_html(cybersec_translate('and requests whose Referer points to known SEO-spam domains. Such domains never produce real referrals, so the request is treated as a bot.')); ?></td>
                             </tr>
                             <tr>
                                 <td><strong>HTTP/1.0</strong></td>
                                 <td style="text-align:center;"><input type="checkbox" name="cybersec_bot_http_1_0" value="1" <?php checked($bo['http_1_0'],1); ?>></td>
-                                <td><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
+                                <td style="text-align:center;"><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
                                 <td>
                                     <?php echo esc_html(cybersec_translate('Blocks requests using the')); ?> <strong>HTTP/1.0</strong> <?php echo esc_html(cybersec_translate('protocol (released in 1996).')); ?><br>
                                     <strong><?php echo esc_html(cybersec_translate('Modern browsers')); ?></strong> <?php echo esc_html(cybersec_translate('use HTTP/1.1 (since 1997) or HTTP/2, HTTP/3 (QUIC).')); ?><br>
@@ -2719,14 +2705,14 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                             <tr>
                                 <td><strong><?php echo esc_html(cybersec_translate('Suspicious Headers')); ?></strong></td>
                                 <td style="text-align:center;"><input type="checkbox" name="cybersec_bot_suspicious_headers" value="1" <?php checked($bo['suspicious_headers'],1); ?>></td>
-                                <td><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
+                                <td style="text-align:center;"><span class="cp-recommend cp-recommend--on"><?php echo esc_html(cybersec_translate('Recommended')); ?></span></td>
                                 <td><?php echo wp_kses_post(cybersec_translate('Flags headers a browser never omits or never sends: an empty or <code>*/*</code> <code>Accept</code> from a UA that claims to be Chrome, Firefox, Safari, Edge or Opera, and method-override headers (<code>X-HTTP-Method-Override</code>, <code>X-Original-URL</code>, <code>X-Rewrite-URL</code>) that only scanners use. Skipped entirely when a proxy is detected (<code>X-Forwarded-For</code>, <code>Via</code>).')); ?></td>
                             </tr>
 
                             <tr style="background:var(--sw-warning-light);">
                                 <td><strong><?php echo esc_html(cybersec_translate('Direct IP Access')); ?></strong></td>
                                 <td style="text-align:center;"><input type="checkbox" name="cybersec_bot_direct_ip_access" value="1" <?php checked($bo['direct_ip_access'],1); ?>></td>
-                                <td><span class="cp-recommend cp-recommend--careful"><?php echo esc_html(cybersec_translate('Use with caution')); ?></span></td>
+                                <td style="text-align:center;"><span class="cp-recommend cp-recommend--careful"><?php echo esc_html(cybersec_translate('Use with caution')); ?></span></td>
                                 <td>
                                     <?php echo esc_html(cybersec_translate('Blocks requests where the')); ?> <strong>Host <?php echo esc_html(cybersec_translate('header contains an IP address')); ?></strong> <?php echo esc_html(cybersec_translate('instead of a domain.')); ?><br>
                                     <strong><?php echo esc_html(cybersec_translate('People')); ?></strong> <?php echo esc_html(cybersec_translate('visit sites by domain, and Host contains the domain.')); ?><br>
@@ -2737,7 +2723,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                             <tr style="background:var(--sw-warning-light);">
                                 <td><strong><?php echo esc_html(cybersec_translate('Empty Accept-Language')); ?></strong></td>
                                 <td style="text-align:center;"><input type="checkbox" name="cybersec_bot_empty_accept_language" value="1" <?php checked($bo['empty_accept_language'],1); ?>></td>
-                                <td><span class="cp-recommend cp-recommend--careful"><?php echo esc_html(cybersec_translate('Use with caution')); ?></span></td>
+                                <td style="text-align:center;"><span class="cp-recommend cp-recommend--careful"><?php echo esc_html(cybersec_translate('Use with caution')); ?></span></td>
                                 <td>
                                     <?php echo esc_html(cybersec_translate('Blocks requests')); ?> <strong><?php echo esc_html(cybersec_translate('without Accept-Language header')); ?></strong>.<br>
                                     <strong><?php echo esc_html(cybersec_translate('Browsers always send')); ?></strong> <?php echo esc_html(cybersec_translate('user language preferences:')); ?> <code>ru-RU,ru;q=0.9,en-US;q=0.8</code>.<br>
@@ -2751,8 +2737,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
         </div>
 
         <button type="submit" name="cybersec_save_settings" class="button button-primary cp-save-cta">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-    <?php echo esc_html(cybersec_translate('Save Settings')); ?>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><?php echo esc_html(cybersec_translate('Save Settings')); ?>
 </button>
         </form>
     </div>
@@ -2922,15 +2907,15 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
               background:linear-gradient(135deg,#ffb800 0%,#f59e0b 100%);border:2px solid #e09600;color:#1a1e18;
               border-radius:var(--sw-radius);text-decoration:none;transition:all 0.2s;white-space:nowrap;
               box-shadow:0 4px 15px rgba(255,184,0,0.3);">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:baseline;margin-right:3px;position:relative;top:2px;"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><?php echo esc_html(cybersec_translate('View Plans & Pricing')); ?>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><?php echo esc_html(cybersec_translate('View Plans & Pricing')); ?>
     </a>
 </div>
 
 <div class="sw-footer-brand">
-    <span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="20" height="20" class="cybersec-logo-footer" style="vertical-align:middle;position:relative;top:-1px;">
+    <span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="20" height="20" class="cybersec-logo-footer" >
         <path d="M 18.0,4.5 C 10.9,4.5 6.8,6.8 6.8,10.4 C 7.0,25.8 16.0,30.9 18.0,32.3 C 20.0,30.9 29.0,25.8 29.2,10.4 C 29.2,6.8 25.1,4.5 18.0,4.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         <path fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M 9.0,18.0 L 13.2,18.0 L 15.0,14.0 L 18.0,23.6 L 21.0,10.0 L 22.8,18.0 L 27.0,18.0"/>
-    </svg> CyberPulse Security v<?php echo esc_html(CYBERSEC_VERSION); ?></span>
+    </svg>CyberPulse Security v<?php echo esc_html(CYBERSEC_VERSION); ?></span>
 </div>
 
 <?php

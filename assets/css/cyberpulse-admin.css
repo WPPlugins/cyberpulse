@@ -85,7 +85,7 @@ body {background-color: #0f1117 !important;}
     letter-spacing: 0.06em;
     box-shadow: 0 0 8px rgba(0, 224, 72, 0.2);
     vertical-align: middle;
-    margin-left: 6px;
+    margin-left: 4px;
     white-space: nowrap;}
 @keyframes blink {
     0%, 100% { opacity: 0.7; }
@@ -927,7 +927,7 @@ body.sw-light-mode select, body.sw-light-mode .wrap select, .sw-light-mode selec
    Pro badge
    ------------------------------------------------------------------ */.cp-pro-badge {display: inline-flex; align-items: center; gap: 3px; background: linear-gradient(135deg, #ffb800, #ff8c00);
     color: #1a1e18; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 800;
-    letter-spacing: 0.08em; text-transform: uppercase; vertical-align: middle; margin-left: 6px;
+    letter-spacing: 0.08em; text-transform: uppercase; vertical-align: middle; margin-left: 4px;
     box-shadow: 0 0 8px rgba(255, 184, 0, 0.4); flex-shrink: 0;}
 .cp-pro-badge::before {content: '★'; font-size: 10px; line-height: 1;}
 /* ------------------------------------------------------------------
@@ -1751,7 +1751,7 @@ body.sw-light-mode #wpbody-content {background: transparent !important;}
 .cp-prot-table-wrap table tbody td:last-child > a + button,
 .cp-prot-table-wrap table tbody td:last-child > button + a,
 .cp-prot-table-wrap table tbody td:last-child > button + button {
-    margin-left: 6px;
+    margin-left: 4px;
 }
 /* ------------------------------------------------------------------
    Dense tables: smaller type, tighter rows
@@ -1849,7 +1849,7 @@ body.sw-light-mode #wpbody-content {background: transparent !important;}
 .cp-prot-table-wrap table tbody td:last-child > a + button,
 .cp-prot-table-wrap table tbody td:last-child > button + a,
 .cp-prot-table-wrap table tbody td:last-child > button + button {
-    margin-left: 6px;
+    margin-left: 4px;
 }
 /* ------------------------------------------------------------------
    Badges and pills: back to their compact size
@@ -1914,7 +1914,7 @@ body.sw-light-mode #wpbody-content {background: transparent !important;}
 .cybersec-wrap table.cp-has-actions tbody td:last-child > a + button,
 .cybersec-wrap table.cp-has-actions tbody td:last-child > button + a,
 .cybersec-wrap table.cp-has-actions tbody td:last-child > button + button {
-    margin-left: 6px;
+    margin-left: 4px;
 }
 
 /* ------------------------------------------------------------------
@@ -2281,4 +2281,683 @@ body.sw-light-mode #wpbody-content {background: transparent !important;}
     box-shadow: 0 0 8px var(--sw-accent-glow);
 }
 
+/* ====================================================================
+   CYBERPULSE PRO — REFINED HACKER EDITION (CLEAN & SYMMETRIC)
+   ==================================================================== */
 
+.cybersec-wrap {
+    font-family: var(--sw-font-mono) !important;
+}
+
+.cybersec-wrap .cp-kpi__value,
+.cybersec-wrap .cp-pulse-card__value,
+.cybersec-wrap .sw-stat-num,
+.cybersec-wrap .cp-prot-stat__value,
+.cybersec-wrap .cp-info-stat__num {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Seamless 2-layer ECG Runner inside header shield:
+   - .cp-ecg-base is the static ECG line (always 100% visible, never disappears).
+   - .cp-ecg-runner has pathLength="100" and stroke-dasharray: 22 78 (22 + 78 = 100).
+   Animating stroke-dashoffset from 100 to 0 loops the runner seamlessly with zero pause! */
+.cybersec-logo .cp-ecg-base {
+    opacity: 0.78;
+}
+
+.cybersec-logo .cp-ecg-runner {
+    stroke: #4df082 !important;
+    stroke-width: 1.7px !important;
+    stroke-dasharray: 3.5 96.5;
+    stroke-dashoffset: 100;
+    opacity: 0.75;
+    filter: drop-shadow(0 0 2px rgba(0, 224, 72, 0.55));
+    animation: cp-ecg-run-loop 2.4s linear infinite;
+}
+
+.sw-light-mode .cybersec-logo .cp-ecg-base {
+    stroke: #00a040 !important;
+    opacity: 0.72 !important;
+}
+
+.sw-light-mode .cybersec-logo .cp-ecg-runner {
+    stroke: #00d455 !important;
+    stroke-width: 1.85px !important;
+    opacity: 0.85 !important;
+    filter: drop-shadow(0 0 2px rgba(0, 160, 64, 0.5));
+}
+
+@keyframes cp-ecg-run-loop {
+    from { stroke-dashoffset: 100; }
+    to   { stroke-dashoffset: 0; }
+}
+
+/* Subtle depth & top specular rim on cards (keeps original dark green palette) */
+body:not(.sw-light-mode) .cybersec-card,
+body:not(.sw-light-mode) .card,
+body:not(.sw-light-mode) .cp-prot-section {
+    background: linear-gradient(180deg, #1c241c 0%, #171e17 100%) !important;
+    box-shadow: var(--sw-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+body:not(.sw-light-mode) .sw-settings-card,
+body:not(.sw-light-mode) .cp-info-card {
+    background: linear-gradient(180deg, #222b22 0%, #1d251d 100%) !important;
+    box-shadow: var(--sw-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
+}
+
+/* Subtle active setting card border (no acid neon glow) */
+body:not(.sw-light-mode) .sw-settings-card:has(input[type="checkbox"]:checked:not(:disabled)) {
+    border-color: rgba(0, 224, 72, 0.35) !important;
+    box-shadow: var(--sw-shadow-sm), inset 0 1px 0 rgba(0, 224, 72, 0.2) !important;
+}
+
+body.sw-light-mode .sw-settings-card:has(input[type="checkbox"]:checked:not(:disabled)) {
+    border-color: rgba(0, 160, 64, 0.4) !important;
+    box-shadow: var(--sw-shadow-sm), inset 0 1px 0 rgba(0, 160, 64, 0.25) !important;
+}
+
+/* Refined, non-acid Toggle Switches for Settings Checkboxes */
+.cybersec-wrap #tab-settings input[type="checkbox"],
+.cybersec-wrap .cp-fs-settings-row input[type="checkbox"] {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    width: 34px !important;
+    height: 18px !important;
+    min-width: 34px !important;
+    min-height: 18px !important;
+    background: var(--sw-input-bg) !important;
+    border: 1px solid var(--sw-border-light) !important;
+    border-radius: 18px !important;
+    position: relative !important;
+    cursor: pointer !important;
+    vertical-align: middle !important;
+    margin: -2px 7px 0 0 !important;
+    transition: background-color 0.18s ease, border-color 0.18s ease !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+    display: inline-block !important;
+    flex-shrink: 0 !important;
+}
+
+.cybersec-wrap #tab-settings input[type="checkbox"]::before,
+.cybersec-wrap .cp-fs-settings-row input[type="checkbox"]::before {
+    content: "" !important;
+    display: none !important;
+}
+
+.cybersec-wrap #tab-settings input[type="checkbox"]::after,
+.cybersec-wrap .cp-fs-settings-row input[type="checkbox"]::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 2px !important;
+    left: 2px !important;
+    width: 12px !important;
+    height: 12px !important;
+    border-radius: 50% !important;
+    background: var(--sw-text-secondary) !important;
+    transition: transform 0.18s ease, background-color 0.18s ease !important;
+}
+
+.cybersec-wrap #tab-settings input[type="checkbox"]:checked,
+.cybersec-wrap .cp-fs-settings-row input[type="checkbox"]:checked {
+    background: rgba(0, 224, 72, 0.16) !important;
+    border-color: rgba(0, 224, 72, 0.65) !important;
+    box-shadow: none !important;
+}
+
+body.sw-light-mode .cybersec-wrap #tab-settings input[type="checkbox"]:checked,
+body.sw-light-mode .cybersec-wrap .cp-fs-settings-row input[type="checkbox"]:checked {
+    background: var(--sw-accent) !important;
+    border-color: var(--sw-accent) !important;
+}
+
+.cybersec-wrap #tab-settings input[type="checkbox"]:checked::after,
+.cybersec-wrap .cp-fs-settings-row input[type="checkbox"]:checked::after {
+    transform: translateX(16px) !important;
+    background: var(--sw-accent) !important;
+    box-shadow: none !important;
+}
+
+body.sw-light-mode .cybersec-wrap #tab-settings input[type="checkbox"]:checked::after,
+body.sw-light-mode .cybersec-wrap .cp-fs-settings-row input[type="checkbox"]:checked::after {
+    background: #ffffff !important;
+}
+
+.cybersec-wrap #tab-settings input[type="checkbox"]:disabled,
+.cybersec-wrap .cp-fs-settings-row input[type="checkbox"]:disabled {
+    opacity: 0.4 !important;
+    cursor: not-allowed !important;
+}
+
+.cybersec-wrap #tab-settings table td input[type="checkbox"] {
+    margin: 0 auto !important;
+}
+
+/* Sticky settings bar: solid background + soft shadow in Light Mode */
+body:not(.sw-light-mode) .cp-settings-bar {
+    z-index: 990 !important;
+    background: var(--sw-card-bg) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42) !important;
+}
+
+body.sw-light-mode .cp-settings-bar {
+    z-index: 990 !important;
+    background: #ffffff !important;
+    border-color: var(--sw-border) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+}
+
+body.sw-light-mode .cp-save-bar,
+body.sw-light-mode .cp-unsaved-bar {
+    background: #ffffff !important;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Progress bar for Security Test */
+.cp-fs-progress {
+    position: relative;
+    height: 6px;
+    margin: 0 0 12px 0;
+    background: var(--sw-input-bg);
+    border: 1px solid var(--sw-input-border);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.cp-fs-progress > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--sw-accent);
+    transition: width 0.25s ease;
+}
+
+/* Navigation Tabs with icons */
+.cybersec-nav-tab-wrapper {
+    border-bottom: 3px solid var(--sw-accent-border) !important;
+    margin-bottom: 20px !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-bottom: 0;
+    align-items: flex-end;
+}
+
+.sw-light-mode .cybersec-nav-tab-wrapper {
+    border-bottom-width: 3px !important;
+    border-bottom-color: var(--sw-border) !important;
+}
+
+.cybersec-nav-tab,
+.nav-tab {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+}
+
+.cybersec-nav-tab svg,
+.nav-tab svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    top: 0 !important;
+}
+
+.cybersec-nav-tab-active::before,
+.nav-tab-active::before,
+.sw-light-mode .cybersec-nav-tab-active::before,
+.sw-light-mode .nav-tab-active::before {
+    display: none !important;
+}
+
+/* Radial Security Score Gauge (compact) */
+.cp-pulse-card {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.cp-score-gauge {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cp-score-gauge svg {
+    width: 44px;
+    height: 44px;
+    transform: rotate(-90deg);
+}
+
+.cp-score-gauge__track {
+    fill: none;
+    stroke: var(--sw-border-light);
+    stroke-width: 3.5;
+}
+
+.cp-score-gauge__fill {
+    fill: none;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+}
+
+.cp-score-gauge__grade {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px !important;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* Compact 24h Attack Histogram */
+.cp-chart-box {
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: var(--sw-card-bg-alt);
+    border: 1px solid var(--sw-border-light);
+    border-radius: var(--sw-radius);
+}
+
+.cp-chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 44px;
+}
+
+.cp-chart-col {
+    flex: 1;
+    min-width: 4px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    position: relative;
+    cursor: pointer;
+}
+
+.cp-chart-bar {
+    width: 100%;
+    border-radius: 2px 2px 0 0;
+    min-height: 2px;
+}
+
+.cp-chart-col[data-chart-tip]:hover::before {
+    content: attr(data-chart-tip);
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--sw-card-bg);
+    color: var(--sw-text-bright);
+    border: 1px solid var(--sw-accent-border);
+    border-radius: 3px;
+    padding: 3px 7px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    z-index: 50;
+    pointer-events: none;
+}
+
+/* Table headers & action cells symmetry:
+   - Actions header and buttons sit centered in their dedicated column
+   - Reasons header and tags sit centered in TOP Offenders
+   - Reason tags wrap cleanly instead of being truncated mid-word */
+.cybersec-wrap .wp-list-table {
+    width: 100% !important;
+}
+
+.cybersec-wrap .wp-list-table thead th {
+    text-align: left;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle !important;
+}
+
+.cybersec-wrap .wp-list-table tbody td {
+    vertical-align: middle !important;
+}
+
+.cybersec-wrap table.cp-has-actions thead th:last-child,
+.cybersec-wrap table.cp-has-actions tbody td:last-child,
+.cp-prot-table-wrap table thead th:last-child,
+.cp-prot-table-wrap table tbody td:last-child {
+    text-align: center !important;
+    padding-left: 10px !important;
+    padding-right: 14px !important;
+    white-space: nowrap !important;
+}
+
+.cybersec-wrap table th.cp-th-reasons {
+    text-align: center !important;
+}
+
+.cp-prot-reason-tag {
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    line-height: 1.35 !important;
+    text-align: center;
+    padding: 3px 10px !important;
+}
+
+.cybersec-wrap table.cp-has-actions thead th:last-child,
+.cybersec-wrap table.cp-has-actions tbody td:last-child,
+.cp-prot-table-wrap table thead th:last-child,
+.cp-prot-table-wrap table tbody td:last-child {
+    text-align: center !important;
+    padding-left: 6px !important;
+    padding-right: 14px !important;
+    white-space: nowrap !important;
+}
+
+/* Quick filter chips for logs */
+.cp-log-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.cp-log-filters {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.cp-log-chip {
+    background: var(--sw-card-bg-alt);
+    border: 1px solid var(--sw-border-light);
+    color: var(--sw-text-secondary);
+    border-radius: var(--sw-radius);
+    padding: 4px 10px;
+    font-family: var(--sw-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.cp-log-chip:hover {
+    border-color: var(--sw-accent-border);
+    color: var(--sw-accent);
+}
+
+.cp-log-chip.is-active {
+    background: var(--sw-accent-light);
+    border-color: var(--sw-accent-border);
+    color: var(--sw-accent);
+    font-weight: 700;
+}
+
+.sw-log-ip,
+.cp-log-ip {
+    cursor: pointer;
+}
+
+/* Confirmation Modal */
+.cp-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100050;
+    background: rgba(7, 10, 13, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+.cp-modal-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.cp-modal-dialog {
+    background: var(--sw-card-bg);
+    border: 1px solid var(--sw-accent-border);
+    border-radius: var(--sw-radius-lg);
+    box-shadow: var(--sw-shadow-lg);
+    max-width: 420px;
+    width: 100%;
+    padding: 20px 22px;
+    color: var(--sw-text);
+    font-family: var(--sw-font-mono);
+}
+
+.cp-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--sw-text-bright);
+}
+
+.cp-modal-header svg {
+    color: var(--sw-warning);
+    flex-shrink: 0;
+}
+
+.cp-modal-body {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--sw-text-secondary);
+    white-space: pre-line;
+    margin-bottom: 16px;
+    word-break: break-word;
+}
+
+.cp-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+@media (max-width: 782px) {
+    .cybersec-wrap .wp-list-table thead th {
+        white-space: normal !important;
+    }
+    .cp-log-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .cp-log-toolbar input[type="text"] {
+        max-width: 100% !important;
+    }
+}
+
+
+
+
+/* Compact buttons & cells inside protection tables (fits Russian 'ЗАБЛОКИРОВАТЬ' + 'РАЗБЛОКИРОВАТЬ') */
+.cp-prot-table-wrap table th,
+.cp-prot-table-wrap table td {
+    font-size: 11px !important;
+    padding: 7px 10px !important;
+}
+
+.cp-prot-table-wrap table .button,
+.cp-prot-table-wrap table .button-small {
+    font-size: 11px !important;
+    padding: 3px 9px !important;
+    min-height: 26px !important;
+    line-height: 1.3 !important;
+}
+
+.cp-prot-table-wrap table tbody td:last-child > a + a,
+.cp-prot-table-wrap table tbody td:last-child > a + button,
+.cp-prot-table-wrap table tbody td:last-child > button + a,
+.cp-prot-table-wrap table tbody td:last-child > button + button {
+    margin-left: 4px !important;
+}
+
+/* Light Mode: uniform, calm card elevation (no heavy dark drop-shadow on .sw-settings-card) */
+body.sw-light-mode .sw-settings-card,
+body.sw-light-mode .cp-info-card,
+body.sw-light-mode #tab-settings .sw-setting-block > div {
+    background: #ffffff !important;
+    border: 1px solid var(--sw-border) !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+
+body.sw-light-mode .sw-settings-card:has(input[type="checkbox"]:checked:not(:disabled)) {
+    border-color: rgba(0, 160, 64, 0.38) !important;
+    background: #f9fdfb !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), inset 0 2px 0 #00a040 !important;
+}
+
+/* Dark Mode: calm borders on settings containers without acid outer glow */
+body:not(.sw-light-mode) #tab-settings .sw-setting-block > div {
+    border: 1px solid var(--sw-border) !important;
+    box-shadow: var(--sw-shadow-sm) !important;
+}
+
+/* ====================================================================
+   ICON & BUTTON SYMMETRY FIX (BUTTONS, TABS & INLINE ICONS)
+   ==================================================================== */
+.cybersec-wrap .button,
+.cybersec-wrap .button-small,
+.cybersec-wrap .wp-list-table .button,
+.cybersec-wrap .wp-list-table .button-small,
+.cybersec-wrap .sw-block-tab,
+.cybersec-wrap .cp-fs-tab {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    text-align: center !important;
+}
+
+.cybersec-wrap .button svg,
+.cybersec-wrap .button-small svg,
+.cybersec-wrap td .button svg,
+.cybersec-wrap td .button-small svg,
+.cybersec-wrap .sw-block-tab svg,
+.cybersec-wrap .cp-fs-tab svg,
+.cybersec-wrap a[style*="inline-flex"] > svg,
+.cybersec-wrap span[style*="inline-flex"] > svg {
+    margin: 0 !important;
+    top: 0 !important;
+    vertical-align: middle !important;
+    position: static !important;
+    flex-shrink: 0 !important;
+}
+
+/* Inline SVGs inside headings, country lists, paragraphs, badges, footer, and links (outside flex/button) */
+.cybersec-wrap h2 > svg,
+.cybersec-wrap h3 > svg,
+.cybersec-wrap h4 > svg,
+.cybersec-wrap strong > svg,
+.cybersec-wrap p > svg,
+.cybersec-wrap .sw-icon-text > svg,
+.cybersec-wrap .sw-stat-card li > svg,
+.cybersec-wrap .cp-fs-details > summary > svg {
+    margin-right: 5px !important;
+    vertical-align: -2px !important;
+    position: static !important;
+    flex-shrink: 0;
+}
+
+/* Log viewer inline icons */
+.cybersec-wrap .sw-log-viewer svg,
+.cybersec-wrap .sw-page-log-viewer svg {
+    margin-right: 3px !important;
+    vertical-align: -1.5px !important;
+    position: static !important;
+}
+
+/* Footer brand shield alignment */
+.cybersec-wrap .sw-footer-brand,
+.cybersec-wrap .sw-footer-brand > span {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+}
+
+.cybersec-wrap .sw-footer-brand {
+    display: flex !important;
+}
+
+.cybersec-wrap .cybersec-logo-footer {
+    margin: 0 !important;
+    top: 0 !important;
+    position: static !important;
+    vertical-align: middle !important;
+    flex-shrink: 0 !important;
+}
+
+/* ====================================================================
+   MOBILE RESPONSIVE TABLES & CONTROLS (@media max-width: 782px)
+   --------------------------------------------------------------------
+   Prevents 5-column and 6-column tables from crushing text into 1-letter-wide
+   vertical columns (62,000px tall!) on 375px phones. Instead, the card wrapper
+   stays 100% within the 375px viewport while the table scrolls horizontally
+   inside its `.cp-prot-table-wrap` / overflow container with readable rows.
+   ==================================================================== */
+@media (max-width: 782px) {
+    .cybersec-wrap .cp-prot-table-wrap,
+    .cybersec-wrap .sw-permanent-table-wrap,
+    .cybersec-wrap .sw-ua-block-table,
+    .cybersec-wrap .cp-fs-table-wrap {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100% !important;
+    }
+
+    .cybersec-wrap .wp-list-table {
+        min-width: 620px !important;
+        table-layout: auto !important;
+    }
+
+    .cybersec-wrap .wp-list-table th,
+    .cybersec-wrap .wp-list-table td {
+        word-break: normal !important;
+        overflow-wrap: normal !important;
+    }
+
+    .cybersec-wrap .wp-list-table thead th,
+    .cybersec-wrap .wp-list-table td code {
+        white-space: nowrap !important;
+    }
+
+    /* Keep selects, inputs, and flex rows strictly inside 375px cards */
+    .cybersec-wrap select,
+    .cybersec-wrap input[type="text"],
+    .cybersec-wrap input[type="email"],
+    .cybersec-wrap input[type="url"],
+    .cybersec-wrap input[type="password"],
+    .cybersec-wrap textarea {
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    .cybersec-wrap .cp-fs-tabs {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 4px !important;
+    }
+
+    .cybersec-wrap .cp-fs-tab {
+        flex: 1 1 auto !important;
+    }
+}

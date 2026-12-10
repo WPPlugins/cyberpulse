@@ -51,6 +51,78 @@
         return '<div class="sw-log-empty"><div style="font-size:40px;margin-bottom:8px;">' + icon + '</div><div style="font-weight:600;">' + text + '</div></div>';
     }
 
+    /**
+     * Returns a localized admin string, falling back to English.
+     *
+     * @param {string} key
+     * @param {string} fallback
+     * @returns {string}
+     */
+    function cpI18n(key, fallback) {
+        var data = (typeof cybersecAdmin !== 'undefined' && cybersecAdmin.i18n) ? cybersecAdmin.i18n : {};
+        return data[key] || fallback;
+    }
+    window.cpI18n = cpI18n;
+
+    /**
+     * Escapes text for insertion into HTML built by string concatenation.
+     *
+     * @param {string} value
+     * @returns {string}
+     */
+    function cpEscapeHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+    window.cpEscapeHtml = cpEscapeHtml;
+
+    /**
+     * Re-reads the current screen and refreshes only the counters/badges
+     * that can change after an in-place row action.
+     */
+    function refreshSecurityCounters() {
+        var ids = [
+            'cp-kpi-blocked-value',
+            'cp-kpi-threats',
+            'cp-kpi-threats-value',
+            'cp-kpi-permaban',
+            'cp-kpi-permaban-value',
+            'cp-kpi-brute-count',
+            'cp-badge-permaban',
+            'sw-permaban-badge',
+            'cp-badge-offenders',
+            'sw-offenders-badge',
+            'cp-badge-temp',
+            'sw-temp-badge',
+            'cp-brute-active-badge',
+            'sw-brute-badge',
+            'cp-badge-ua',
+            'sw-ua-badge'
+        ];
+
+        var refreshUrl = new URL(window.location.href);
+        refreshUrl.searchParams.set('_cp_refresh', String(Date.now()));
+
+        fetch(refreshUrl.toString(), { credentials: 'same-origin', cache: 'no-store' })
+            .then(function(r) { return r.text(); })
+            .then(function(html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                ids.forEach(function(id) {
+                    var oldEl = document.getElementById(id);
+                    var newEl = doc.getElementById(id);
+                    if (oldEl && newEl) {
+                        oldEl.innerHTML = newEl.innerHTML;
+                    }
+                });
+            })
+            .catch(function() {});
+    }
+    window.refreshSecurityCounters = refreshSecurityCounters;
+
     // ==================== THEME TOGGLE ====================
     
            window.swToggleTheme = function() {
@@ -90,9 +162,11 @@
         document.querySelectorAll('.sw-tab').forEach(function(e) { e.style.display = 'none'; });
         var tabEl = document.getElementById('tab-' + t);
         if (tabEl) tabEl.style.display = 'block';
-        document.querySelectorAll('.nav-tab').forEach(function(l) { l.classList.remove('nav-tab-active'); });
+        document.querySelectorAll('.nav-tab').forEach(function(l) {
+            l.classList.remove('nav-tab-active', 'cybersec-nav-tab-active');
+        });
         var activeLink = document.querySelector('.nav-tab[data-tab="' + t + '"]');
-        if (activeLink) activeLink.classList.add('nav-tab-active');
+        if (activeLink) activeLink.classList.add('nav-tab-active', 'cybersec-nav-tab-active');
 
         // Keep the ARIA state of the tab list in sync with what is visible.
         document.querySelectorAll('.nav-tab[role="tab"]').forEach(function(tab) {
@@ -292,30 +366,32 @@
          * @param {HTMLElement} btn Trigger button.
          */
         blockUA: function(ua, btn) {
-            if (!confirm(cybersecAdmin.i18n.confirmBlockUA + '\n\n' + ua.substring(0, 120) + '\n\n' + cybersecAdmin.i18n.confirmBlockUA2)) return;
-            var orig = btn.innerHTML;
-            btn.innerHTML = '<span class="cybersec-spinner"></span>';
-            btn.disabled = true;
             var self = this;
-            var row = btn.closest('tr');
-            this.post('cybersec_block_ua', { user_agent: ua }, function(d) {
-                if (d.success) {
-                    btn.innerHTML = cybersecAdmin.i18n.unblock;
-                    btn.disabled = false;
-                    btn.onclick = function() { self.unblockUA(ua, btn); };
-                    if (row) {
-                        var badge = row.querySelector('td:first-child span');
-                        if (badge) {
-                            badge.style.background = 'rgba(255,64,64,0.15)';
-                            badge.style.color = '#ff4040';
-                            badge.textContent = cybersecAdmin.i18n.blocked;
+            var msg = cpI18n('confirmBlockUA', 'Block all IPs with User-Agent:') + '\n\n' + ua.substring(0, 120) + '\n\n' + cpI18n('confirmBlockUA2', 'All new requests with this UA will be automatically blocked?');
+            cpConfirmModal(msg, function() {
+                var orig = btn.innerHTML;
+                btn.innerHTML = '<span class="cybersec-spinner"></span>';
+                btn.disabled = true;
+                var row = btn.closest('tr');
+                self.post('cybersec_block_ua', { user_agent: ua }, function(d) {
+                    if (d.success) {
+                        btn.innerHTML = cybersecAdmin.i18n.unblock;
+                        btn.disabled = false;
+                        btn.onclick = function() { self.unblockUA(ua, btn); };
+                        if (row) {
+                            var badge = row.querySelector('td:first-child span');
+                            if (badge) {
+                                badge.style.background = 'rgba(255,64,64,0.15)';
+                                badge.style.color = '#ff4040';
+                                badge.textContent = cybersecAdmin.i18n.blocked;
+                            }
                         }
+                    } else {
+                        if (window.cybersecToast) { window.cybersecToast(d.data.message, 'error'); } else { alert(d.data.message); }
+                        btn.innerHTML = orig;
+                        btn.disabled = false;
                     }
-                } else {
-                    if (window.cybersecToast) { window.cybersecToast(d.data.message, 'error'); } else { alert(d.data.message); }
-                    btn.innerHTML = orig;
-                    btn.disabled = false;
-                }
+                });
             });
         },
 
@@ -327,25 +403,26 @@
          * @param {HTMLElement} btn Trigger button.
          */
         unblockUA: function(ua, btn) {
-            if (!confirm(cybersecAdmin.i18n.confirmUnblockUA)) return;
-            var orig = btn.innerHTML;
-            btn.innerHTML = '<span class="cybersec-spinner"></span>';
-            btn.disabled = true;
             var self = this;
-            var row = btn.closest('tr');
-            this.post('cybersec_unblock_ua', { user_agent: ua }, function(d) {
-                if (d.success) {
-                    btn.innerHTML = cybersecAdmin.i18n.block;
-                    btn.disabled = false;
-                    btn.style.background = '#00e048';
-                    btn.style.color = '#1a1e18';
-                    btn.style.borderColor = '#00e048';
-                    btn.onclick = function() { self.blockUA(ua, btn); };
-                } else {
-                    if (window.cybersecToast) { window.cybersecToast(d.data.message, 'error'); } else { alert(d.data.message); }
-                    btn.innerHTML = orig;
-                    btn.disabled = false;
-                }
+            cpConfirmModal(cpI18n('confirmUnblockUA', 'Remove User-Agent from blacklist?'), function() {
+                var orig = btn.innerHTML;
+                btn.innerHTML = '<span class="cybersec-spinner"></span>';
+                btn.disabled = true;
+                var row = btn.closest('tr');
+                self.post('cybersec_unblock_ua', { user_agent: ua }, function(d) {
+                    if (d.success) {
+                        btn.innerHTML = cybersecAdmin.i18n.block;
+                        btn.disabled = false;
+                        btn.style.background = '#00e048';
+                        btn.style.color = '#1a1e18';
+                        btn.style.borderColor = '#00e048';
+                        btn.onclick = function() { self.blockUA(ua, btn); };
+                    } else {
+                        if (window.cybersecToast) { window.cybersecToast(d.data.message, 'error'); } else { alert(d.data.message); }
+                        btn.innerHTML = orig;
+                        btn.disabled = false;
+                    }
+                });
             });
         },
 
@@ -414,27 +491,38 @@
          * @param {HTMLElement} btn Trigger button.
          */
         clearOffendersAndUpdate: function(cid, btn) {
-            if (!confirm(cybersecAdmin.i18n.confirmClearOffenders)) return;
-            var state = beginButton(btn);
-            this.clear('clear_offenders', {}, function() {
-                var el = document.getElementById(cid);
-                if (el) el.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--sw-text-secondary);">' + cybersecAdmin.i18n.listEmpty + '</td></tr>';
-                endButton(btn, state, true, 1500);
+            var self = this;
+            cpConfirmModal(cpI18n('confirmClearOffenders', 'Clear TOP offenders?'), function() {
+                var state = beginButton(btn);
+                self.clear('clear_offenders', {}, function() {
+                    var el = document.getElementById(cid);
+                    if (el) el.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--sw-text-secondary);">' + cybersecAdmin.i18n.listEmpty + '</td></tr>';
+                    var nav = document.querySelector('#sw-offenders-wrap .sw-pagination');
+                    if (nav) nav.style.display = 'none';
+                    refreshSecurityCounters();
+                    endButton(btn, state, true, 1500);
+                });
             });
         },
 
         /**
-         * Clears the aggregated UA statistics and reloads the page
-         * after a short delay so the UI re-renders fresh data.
+         * Clears the aggregated UA statistics and updates the table
+         * and counters in place.
          *
          * @param {HTMLElement} btn Trigger button.
          */
         clearUAStatsAndUpdate: function(btn) {
-            if (!confirm(cybersecAdmin.i18n.confirmClearUA)) return;
-            var state = beginButton(btn);
-            this.clear('clear_ua_stats', {}, function() {
-                endButton(btn, state, true, 800);
-                setTimeout(function() { location.reload(); }, 800);
+            var self = this;
+            cpConfirmModal(cpI18n('confirmClearUA', 'Clear UA stats?'), function() {
+                var state = beginButton(btn);
+                self.clear('clear_ua_stats', {}, function() {
+                    var tbody = document.querySelector('#sw-ua-block-table tbody');
+                    if (tbody) {
+                        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;">' + cybersecAdmin.i18n.listEmpty + '</td></tr>';
+                    }
+                    refreshSecurityCounters();
+                    endButton(btn, state, true, 800);
+                });
             });
         },
 
@@ -446,32 +534,35 @@
          * @param {HTMLElement} btn Trigger button.
          */
         clearBruteAndUpdate: function(cid, btn) {
-            if (!confirm(cybersecAdmin.i18n.confirmClearBrute)) return;
-            var state = beginButton(btn);
-            this.clear('clear_brute', {}, function() {
-                var el = document.getElementById(cid);
-                if (el) {
-                    // Only the body is refreshed: wiping the whole <details> removed its
-                    // <summary> and the browser replaced it with its own "Details" label.
-                    // Only the two counters are reset; the third stat is the configured limit.
-                    var statValues = el.querySelectorAll('.cp-prot-stat__value');
-                    if (statValues.length > 1) { statValues[0].textContent = '0'; statValues[1].textContent = '0'; }
+            var self = this;
+            cpConfirmModal(cpI18n('confirmClearBrute', 'Clear brute force stats?'), function() {
+                var state = beginButton(btn);
+                self.clear('clear_brute', {}, function() {
+                    var el = document.getElementById(cid);
+                    if (el) {
+                        // Only the body is refreshed: wiping the whole <details> removed its
+                        // <summary> and the browser replaced it with its own "Details" label.
+                        // Only the two counters are reset; the third stat is the configured limit.
+                        var statValues = el.querySelectorAll('.cp-prot-stat__value');
+                        if (statValues.length > 1) { statValues[0].textContent = '0'; statValues[1].textContent = '0'; }
 
-                    var badge = el.querySelector('.cp-prot-summary__badge');
-                    if (badge) {
-                        badge.innerHTML = '<span class="cp-prot-badge cp-prot-badge--success">' + cybersecAdmin.i18n.clean + '</span>';
-                    }
+                        var badge = el.querySelector('.cp-prot-summary__badge');
+                        if (badge) {
+                            badge.innerHTML = '<span class="cp-prot-badge cp-prot-badge--success">' + cybersecAdmin.i18n.clean + '</span>';
+                        }
 
-                    var wrap = el.querySelector('.cp-prot-body .cp-prot-table-wrap');
-                    if (wrap) {
-                        var empty = document.createElement('div');
-                        empty.className = 'cp-prot-empty';
-                        empty.style.padding = '20px';
-                        empty.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="#00e048" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24,3 L7,9 L7,22 C7,31 24,45 24,45 C24,45 41,31 41,22 L41,9 Z"/><polyline points="18 24 23 29 33 19"/></svg><div class="cp-prot-empty__title">' + cybersecAdmin.i18n.bruteOk + '</div><div class="cp-prot-empty__hint">' + cybersecAdmin.i18n.bruteHint + '</div>';
-                        wrap.parentNode.replaceChild(empty, wrap);
+                        var wrap = el.querySelector('.cp-prot-body .cp-prot-table-wrap');
+                        if (wrap) {
+                            var empty = document.createElement('div');
+                            empty.className = 'cp-prot-empty';
+                            empty.style.padding = '20px';
+                            empty.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="#00e048" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24,3 L7,9 L7,22 C7,31 24,45 24,45 C24,45 41,31 41,22 L41,9 Z"/><polyline points="18 24 23 29 33 19"/></svg><div class="cp-prot-empty__title">' + cybersecAdmin.i18n.bruteOk + '</div><div class="cp-prot-empty__hint">' + cybersecAdmin.i18n.bruteHint + '</div>';
+                            wrap.parentNode.replaceChild(empty, wrap);
+                        }
                     }
-                }
-                endButton(btn, state, true, 1500);
+                    refreshSecurityCounters();
+                    endButton(btn, state, true, 1500);
+                });
             });
         },
 
@@ -991,7 +1082,8 @@
                 entries[i].style.display = 'none';
             }
         }
-        ta.innerHTML = found ? temp.innerHTML : '<div style="text-align:center;padding:40px">' + cybersecAdmin.i18n.nothingFound + '</div>';
+        var noMatchMsg = cpI18n('nothing_found', cpI18n('nothingFound', 'Nothing found'));
+        ta.innerHTML = found ? temp.innerHTML : '<div style="text-align:center;padding:40px;opacity:0.6;">' + cpEscapeHtml(noMatchMsg) + ': <strong>' + cpEscapeHtml(query) + '</strong></div>';
     };
 
     /**
@@ -1019,7 +1111,98 @@
                 entries[i].style.display = 'none';
             }
         }
-        ta.innerHTML = found ? temp.innerHTML : '<div style="text-align:center;padding:40px">' + cybersecAdmin.i18n.nothingFound + '</div>';
+        var noMatchText = cpI18n('nothing_found', cpI18n('nothingFound', 'Nothing found'));
+        ta.innerHTML = found ? temp.innerHTML : '<div style="text-align:center;padding:40px;opacity:0.6;">' + cpEscapeHtml(noMatchText) + '</div>';
+    };
+
+    /**
+     * Quick-filter chip handler for the Blocked Bots log.
+     *
+     * Filters by semantic category class (.sw-reason-brute, .sw-reason-ua,
+     * .sw-reason-referer) or substring so it works across all 13 locales!
+     *
+     * @param {string}      category Filter category ('', 'brute', 'ua', 'referer', '404').
+     * @param {HTMLElement} chipEl   Clicked chip button.
+     */
+    window.cpQuickFilterBlockedLog = function(category, chipEl) {
+        var chips = document.querySelectorAll('.cp-log-filters .cp-log-chip');
+        chips.forEach(function(c) { c.classList.remove('is-active'); });
+        if (chipEl) chipEl.classList.add('is-active');
+
+        var input = document.getElementById('sw-blocked-search-input');
+        if (input) input.value = '';
+
+        var ta = document.getElementById('sw-blocked-log-ta');
+        if (!ta) return;
+        var orig = ta.getAttribute('data-original');
+        if (!orig) { orig = ta.innerHTML; ta.setAttribute('data-original', orig); }
+        if (!category) { ta.innerHTML = orig; return; }
+
+        var temp = document.createElement('div');
+        temp.innerHTML = orig;
+        var entries = temp.getElementsByClassName('sw-log-entry');
+        var found = false;
+
+        for (var i = 0; i < entries.length; i++) {
+            var entry = entries[i];
+            var txt = (entry.textContent || '').toLowerCase();
+            var match = false;
+            if (category === 'brute') {
+                match = !!entry.querySelector('.sw-reason-brute') || txt.indexOf('brute') !== -1 || txt.indexOf('брут') !== -1 || txt.indexOf('парол') !== -1 || txt.indexOf('login') !== -1;
+            } else if (category === 'ua') {
+                match = !!entry.querySelector('.sw-reason-ua') || txt.indexOf('user-agent') !== -1 || txt.indexOf('бoт') !== -1 || txt.indexOf('бот') !== -1 || txt.indexOf('bot') !== -1 || txt.indexOf('ии') !== -1 || txt.indexOf('ai ') !== -1;
+            } else if (category === 'referer') {
+                match = !!entry.querySelector('.sw-reason-referer') || txt.indexOf('referer') !== -1 || txt.indexOf('реферер') !== -1;
+            } else if (category === '404') {
+                match = txt.indexOf('404') !== -1 || txt.indexOf('сканер') !== -1 || txt.indexOf('scanner') !== -1;
+            }
+            if (match) {
+                entry.style.display = '';
+                found = true;
+            } else {
+                entry.style.display = 'none';
+            }
+        }
+        var noMatchText = cpI18n('nothing_found', cpI18n('nothingFound', 'Nothing found'));
+        ta.innerHTML = found ? temp.innerHTML : '<div style="text-align:center;padding:40px;opacity:0.6;">' + cpEscapeHtml(noMatchText) + '</div>';
+    };
+
+    // Delegate click on IP pills inside logs to copy IP to clipboard.
+    document.addEventListener('click', function(e) {
+        var ipSpan = e.target.closest('.sw-log-ip, .cp-log-ip');
+        if (!ipSpan) return;
+        var ipText = (ipSpan.textContent || '').trim();
+        if (ipText && typeof swCopyToClipboard === 'function') {
+            swCopyToClipboard(ipText, ipSpan);
+        }
+    });
+
+    /**
+     * Filters the Event Log by a search query (plain text match, no
+     * highlighting).
+     *
+     * @param {string} query Search string.
+     */
+    window.swFilterAuditLog = function(query) {
+        var ta = document.getElementById('sw-audit-log-ta');
+        if (!ta) return;
+        var orig = ta.getAttribute('data-original');
+        if (!orig) { orig = ta.innerHTML; ta.setAttribute('data-original', orig); }
+        if (!query) { ta.innerHTML = orig; return; }
+        var temp = document.createElement('div');
+        temp.innerHTML = orig;
+        var entries = temp.getElementsByClassName('sw-log-entry');
+        var found = false;
+        for (var i = 0; i < entries.length; i++) {
+            if (entries[i].textContent.toLowerCase().indexOf(query.toLowerCase()) !== -1) {
+                entries[i].style.display = '';
+                found = true;
+            } else {
+                entries[i].style.display = 'none';
+            }
+        }
+        var noMatchText = cpI18n('nothing_found', cpI18n('nothingFound', 'Nothing found'));
+        ta.innerHTML = found ? temp.innerHTML : '<div style="text-align:center;padding:40px;opacity:0.6;">' + cpEscapeHtml(noMatchText) + '</div>';
     };
 
     // ==================== SET PRESET ====================
@@ -1227,13 +1410,13 @@
         var resultsDiv = document.getElementById('sw-test-results');
         var summary = document.getElementById('sw-test-summary');
         var list = document.getElementById('sw-test-list');
+        var progWrap = document.getElementById('sw-test-progress-wrap');
+        var progBar  = document.getElementById('sw-test-progress-bar');
         if (!btn || !empty || !resultsDiv || !summary || !list) return;
         
         var btnLabel = btn.querySelector('.cp-kpi__label');
         var btnHint = btn.querySelector('.cp-kpi__hint');
         var i18n = (typeof cybersecAdmin !== 'undefined' && cybersecAdmin.i18n) ? cybersecAdmin.i18n : {};
-        var originalLabel = btnLabel ? btnLabel.textContent : (i18n.runTest || 'Run Test');
-        var originalHint = btnHint ? btnHint.textContent : (i18n.readyToCheck || 'Ready to check');
         
         if (btnLabel) btnLabel.textContent = i18n.testing || 'Testing...';
         if (btnHint) {
@@ -1244,6 +1427,14 @@
         }
         btn.disabled = true;
         btn.classList.add('sw-btn-loading');
+
+        resultsDiv.style.display = 'block';
+        summary.textContent = i18n.testing || 'Testing...';
+        list.innerHTML = '';
+        if (progWrap && progBar) {
+            progWrap.style.display = 'block';
+            progBar.style.width = '38%';
+        }
         
         var fd = new FormData();
         fd.append('action', 'cybersec_run_security_test');
@@ -1251,6 +1442,12 @@
         fetch(cybersecAdmin.ajaxurl, { method: 'POST', body: fd })
             .then(function(r) { return r.json(); })
             .then(function(d) {
+                if (progBar) progBar.style.width = '100%';
+                setTimeout(function() {
+                    if (progWrap) progWrap.style.display = 'none';
+                    if (progBar) progBar.style.width = '0%';
+                }, 450);
+
                 if (d.success) {
                     var gradeColor = d.data.grade === 'A' ? 'var(--sw-success)' : (d.data.grade === 'B' ? 'var(--sw-warning)' : 'var(--sw-danger)');
                     var resultLbl = i18n.result || 'Result';
@@ -1262,15 +1459,16 @@
                     var svgPass = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="#00e048" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:4px;flex-shrink:0;"><polyline points="3,8 6,11 13,4"/></svg>';
                     var svgFail = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="#ff4040" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px;margin-right:4px;flex-shrink:0;"><circle cx="8" cy="8" r="6"/><line x1="5.5" y1="5.5" x2="10.5" y2="10.5"/><line x1="10.5" y1="5.5" x2="5.5" y2="10.5"/></svg>';
                     
-                    var html = '';
+                    var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px;">';
                     d.data.results.forEach(function(r) {
                         var icon = r.passed ? svgPass : svgFail;
                         var color = r.passed ? 'var(--sw-success)' : 'var(--sw-danger)';
-                        html += '<div style="padding:8px 12px;margin:4px 0;background:var(--sw-card-bg-alt);border-left:3px solid ' + color + ';border-radius:var(--sw-radius);">';
-                        html += '<strong style="font-size:0.72rem;">' + icon + r.test + '</strong> ';
-                        html += '<span style="font-size:0.65rem;color:var(--sw-text-secondary);">&mdash; ' + r.detail + ' (HTTP ' + r.code + ')</span>';
+                        html += '<div style="padding:8px 12px;background:var(--sw-card-bg-alt);border:1px solid var(--sw-border-light);border-left:3px solid ' + color + ';border-radius:var(--sw-radius);">';
+                        html += '<strong style="font-size:0.72rem;display:block;margin-bottom:2px;">' + icon + r.test + '</strong>';
+                        html += '<span style="font-size:0.65rem;color:var(--sw-text-secondary);">' + r.detail + ' <code style="font-size:10px;">HTTP ' + r.code + '</code></span>';
                         html += '</div>';
                     });
+                    html += '</div>';
                     list.innerHTML = html;
                     
                     if (btnLabel) btnLabel.textContent = i18n.repeatTest || 'Repeat Test';
@@ -1295,6 +1493,7 @@
                 btn.classList.remove('sw-btn-loading');
             })
             .catch(function() {
+                if (progWrap) progWrap.style.display = 'none';
                 if (summary) summary.innerHTML = '<span style="color:var(--sw-danger);">' + (i18n.connectionError || 'Connection error.') + '</span>';
                 if (resultsDiv) resultsDiv.style.display = 'block';
                 if (empty) empty.style.display = 'none';
@@ -2012,13 +2211,13 @@
         for (var i = 0; i < btn.childNodes.length; i++) {
             var node = btn.childNodes[i];
             if (node.nodeType === 3 && node.nodeValue.trim() !== '') {
-                node.nodeValue = ' ' + label;
+                node.nodeValue = label;
                 return;
             }
         }
 
         // No text node yet: append one after the existing icon.
-        btn.appendChild(document.createTextNode(' ' + label));
+        btn.appendChild(document.createTextNode(label));
     }
 
     /** The native button whose click started the current request. */
@@ -2123,7 +2322,20 @@
         var grade = document.getElementById('cp-score-grade');
         if (grade) {
             if (score.letter) { grade.textContent = score.letter; }
-            if (score.color) { grade.style.color = score.color; }
+            if (score.color) {
+                grade.style.color = score.color;
+                grade.style.textShadow = '0 0 15px ' + score.color;
+            }
+        }
+
+        var ringCircle = document.getElementById('cp-score-gauge-circle');
+        if (ringCircle && typeof score.score === 'number') {
+            var pctScore = Math.max(0, Math.min(100, Number(score.score) || 0));
+            var circum = 138.23;
+            ringCircle.setAttribute('stroke-dashoffset', String(Math.round(circum * (1 - pctScore / 100) * 100) / 100));
+            if (score.color) {
+                ringCircle.setAttribute('stroke', score.color);
+            }
         }
 
         var label = document.getElementById('cp-score-label');
@@ -2131,6 +2343,11 @@
             label.textContent = score.label;
         }
     }
+    window.applyServerState = function(data) {
+        if (data && data.score) {
+            redrawScore(data.score);
+        }
+    };
 
     /*
      * Both native Save buttons enter the busy state on the CLICK, not on the
@@ -2144,9 +2361,12 @@
      *
      * The icon survives because setNativeLabel rewrites only the text node.
      */
+    var lastPressed = null;
+
     Array.prototype.forEach.call(saveButtons(), function (btn) {
         btn.addEventListener('click', function () {
             if (saving) return;
+            lastPressed = btn;
             // Pass THIS button, so only the one that was pressed is painted.
             setState('busy', btn);
         });
@@ -2173,7 +2393,7 @@
          * Passing `pressed` explicitly is what keeps the top button from lighting
          * up when the bottom one was clicked.
          */
-        setState('busy', null);
+        setState('busy', e.submitter || lastPressed);
 
         var data = new FormData(form);
         data.append('action', 'cyberpulse_save_settings');
@@ -2428,3 +2648,87 @@ window.cpNotify = function (message, type) {
         return '';
     });
 })();
+
+/* ==================== GENERIC TABLE LIVE FILTER ==================== */
+
+/**
+ * Filters rows inside a `<tbody>` by text content.
+ *
+ * @param {string} tbodyId ID of the target tbody element.
+ * @param {string} query   Search query string.
+ */
+window.cpFilterTableRows = function(tbodyId, query) {
+    var tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    var q = String(query || '').toLowerCase().trim();
+    var rows = tbody.querySelectorAll('tr');
+    rows.forEach(function(row) {
+        var text = (row.textContent || '').toLowerCase();
+        row.style.display = (!q || text.indexOf(q) !== -1) ? '' : 'none';
+    });
+};
+
+/* ==================== PREMIUM CONFIRMATION MODAL ==================== */
+
+/**
+ * Opens a non-blocking CyberPulse themed confirmation dialog.
+ *
+ * @param {string}   message   Question text shown in the modal body.
+ * @param {Function} onConfirm Callback invoked when the user confirms.
+ */
+window.cpConfirmModal = function(message, onConfirm) {
+    var backdrop = document.getElementById('cp-confirm-modal-backdrop');
+    if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'cp-confirm-modal-backdrop';
+        backdrop.className = 'cp-modal-backdrop';
+        backdrop.setAttribute('role', 'dialog');
+        backdrop.setAttribute('aria-modal', 'true');
+        backdrop.innerHTML = '<div class="cp-modal-dialog">'
+            + '<div class="cp-modal-header">'
+            + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+            + '<span>CyberPulse Security</span>'
+            + '</div>'
+            + '<div class="cp-modal-body" id="cp-confirm-modal-text"></div>'
+            + '<div class="cp-modal-actions">'
+            + '<button type="button" class="button button-small" id="cp-confirm-modal-cancel">' + cpEscapeHtml(cpI18n('discard', 'Cancel')) + '</button>'
+            + '<button type="button" class="button button-primary button-small" id="cp-confirm-modal-ok">OK</button>'
+            + '</div>'
+            + '</div>';
+        document.body.appendChild(backdrop);
+    }
+
+    var textEl    = document.getElementById('cp-confirm-modal-text');
+    var okBtn     = document.getElementById('cp-confirm-modal-ok');
+    var cancelBtn = document.getElementById('cp-confirm-modal-cancel');
+
+    if (textEl) textEl.textContent = String(message || '');
+    backdrop.classList.add('is-open');
+
+    function close() {
+        backdrop.classList.remove('is-open');
+        document.removeEventListener('keydown', onKey);
+    }
+
+    function onKey(e) {
+        if (e.key === 'Escape') {
+            close();
+        }
+    }
+
+    document.addEventListener('keydown', onKey);
+
+    if (cancelBtn) {
+        cancelBtn.onclick = function() { close(); };
+    }
+    backdrop.onclick = function(e) {
+        if (e.target === backdrop) close();
+    };
+    if (okBtn) {
+        okBtn.onclick = function() {
+            close();
+            if (typeof onConfirm === 'function') onConfirm();
+        };
+        setTimeout(function() { okBtn.focus(); }, 30);
+    }
+};
