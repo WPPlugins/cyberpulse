@@ -315,7 +315,7 @@ define('CYBERSEC_PERMABAN_LADDER_HITS', 3);
 define('CYBERSEC_SUBNET_ESCALATION_IPS', 3);
 define('CYBERSEC_PERMABAN_LADDER_OPTION', 'cybersec_permaban_ladder');
 define('CYBERSEC_PERMABAN_MIGRATION_OPTION', 'cybersec_permaban_migrated');
-define('CYBERSEC_VERSION', '5.9.2.2');
+define('CYBERSEC_VERSION', '5.9.2.3');
 
 /**
  * Schema revision of the temporary-block table. Bump to re-run dbDelta().
@@ -444,10 +444,10 @@ function cybersec_get_settings() {
         'hide_wp' => 1,
         'referer_safe_check' => 1,
         'referer_history_threshold' => 1,
-        'referer_rate_1min' => 5,
-        'referer_rate_5min' => 10,
-        'referer_same_page' => 3,
-        'referer_no_proxy_rate' => 3,
+        'referer_rate_1min' => 15,
+        'referer_rate_5min' => 30,
+        'referer_same_page' => 10,
+        'referer_no_proxy_rate' => 10,
         'datacenter_enhanced' => 1,
         'hide_wp_version' => 1,
         'remove_script_versions' => 1,
@@ -465,7 +465,7 @@ function cybersec_get_settings() {
         // break an HTTP site either.
         'force_secure_cookies' => 0,
         'rate_limiting_enabled' => 1,
-        'rate_limit_requests' => 20,
+        'rate_limit_requests' => 45,
         'rate_limit_window' => 60,
         'rest_api_protection' => 1,
         'hide_plugins_themes' => 1,
@@ -644,20 +644,24 @@ function cybersec_get_referer_settings() {
     $s = cybersec_get_settings();
     return array(
         'history_threshold' => isset($s['referer_history_threshold']) ? (int)$s['referer_history_threshold'] : 1,
-        'rate_1min' => isset($s['referer_rate_1min']) ? (int)$s['referer_rate_1min'] : 5,
-        'rate_5min' => isset($s['referer_rate_5min']) ? (int)$s['referer_rate_5min'] : 10,
-        'same_page' => isset($s['referer_same_page']) ? (int)$s['referer_same_page'] : 3,
-        'no_proxy_rate' => isset($s['referer_no_proxy_rate']) ? (int)$s['referer_no_proxy_rate'] : 3,
+        'rate_1min' => isset($s['referer_rate_1min']) ? (int)$s['referer_rate_1min'] : 15,
+        'rate_5min' => isset($s['referer_rate_5min']) ? (int)$s['referer_rate_5min'] : 30,
+        'same_page' => isset($s['referer_same_page']) ? (int)$s['referer_same_page'] : 10,
+        'no_proxy_rate' => isset($s['referer_no_proxy_rate']) ? (int)$s['referer_no_proxy_rate'] : 10,
     );
 }
 
 /**
  * Returns the default set of bot-detection toggles.
  *
+ * Empty Accept-Language is off by default: payment webhooks, RSS readers,
+ * monitoring probes and external API integrations legitimately omit
+ * Accept-Language, so blocking on it out of the box breaks integrations.
+ *
  * @return array
  */
 function cybersec_get_default_bot_options() {
-    return array('empty_user_agent' => 1, 'user_agent_anomalies' => 1, 'empty_accept_language' => 1, 'fake_referer' => 1, 'http_1_0' => 1, 'suspicious_headers' => 1, 'direct_ip_access' => 1);
+    return array('empty_user_agent' => 1, 'user_agent_anomalies' => 1, 'empty_accept_language' => 0, 'fake_referer' => 1, 'http_1_0' => 1, 'suspicious_headers' => 1, 'direct_ip_access' => 1);
 }
 
 /**
@@ -6758,19 +6762,35 @@ add_action('init', 'cybersec_repair_stamped_expiries', 0);
  * @return void
  */
 function cybersec_migrate_flood_threshold() {
-    if (get_option('cybersec_flood_threshold_v2')) {
+    if (get_option('cybersec_flood_threshold_v3')) {
         return;
     }
 
     $settings = cybersec_get_settings();
+    $changed  = false;
 
-    if (isset($settings['rate_limit_requests']) && (int) $settings['rate_limit_requests'] === 40) {
-        $settings['rate_limit_requests'] = 20;
+    if (isset($settings['rate_limit_requests']) && (int) $settings['rate_limit_requests'] === 20) {
+        $settings['rate_limit_requests'] = 45;
+        $changed = true;
+    }
+
+    if (isset($settings['referer_rate_1min']) && (int) $settings['referer_rate_1min'] === 5
+        && isset($settings['referer_rate_5min']) && (int) $settings['referer_rate_5min'] === 10
+        && isset($settings['referer_same_page']) && (int) $settings['referer_same_page'] === 3) {
+        $settings['referer_rate_1min']     = 15;
+        $settings['referer_rate_5min']     = 30;
+        $settings['referer_same_page']     = 10;
+        $settings['referer_no_proxy_rate'] = 10;
+        $changed = true;
+    }
+
+    if ($changed) {
         update_option(CYBERSEC_SETTINGS_OPTION, $settings);
         wp_cache_delete('cybersec_settings', 'cybersec');
     }
 
     update_option('cybersec_flood_threshold_v2', 1, true);
+    update_option('cybersec_flood_threshold_v3', 1, true);
 }
 add_action('init', 'cybersec_migrate_flood_threshold', 30);
 
@@ -10494,7 +10514,10 @@ function cybersec_signal_weights() {
         'http_1_0'              => 100,
         'suspicious_headers'    => 100,
         'direct_ip_access'      => 100,
-        'empty_accept_language' => 100,
+        // Challenge-band signal (weight 45 >= challenge threshold 40, < block 100):
+        // when opted in, missing Accept-Language asks for a proof-of-work check
+        // instead of issuing an immediate IP ban.
+        'empty_accept_language' => 45,
 
         // Soft signals: never enough on their own, but they add up.
         // "Hosting provider" sits here on purpose (plan, sprint 5): a datacenter
@@ -10751,6 +10774,22 @@ function cybersec_check_site_walk() {
         }
     }
 
+    // A visitor who just passed the proof-of-work challenge is allowed to
+    // browse during the grace window without re-triggering the walk counter.
+    if (cybersec_human_grace_is_safe($ip)) {
+        if (!$has_valid_cookie) {
+            cybersec_set_visited_cookie($ip);
+        }
+        return;
+    }
+
+    // Issue the signed session cookie on the first legitimate HTML visit so
+    // real browsers behind a VPN or hosting ASN receive it even when Referer
+    // checks are disabled or skipped on the landing page.
+    if (!$has_valid_cookie && cybersec_is_real_browser()) {
+        cybersec_set_visited_cookie($ip);
+    }
+
     $declared = array(
         'Googlebot', 'YandexBot', 'Bingbot', 'Baiduspider', 'DuckDuckBot', 'Applebot',
         'PetalBot', 'SeznamBot', 'Qwantify', 'crawler', 'Crawler', 'spider', 'Spider',
@@ -10785,8 +10824,12 @@ function cybersec_check_site_walk() {
         return;
     }
 
-    // TRAP 2: COOKIELESS DATACENTER BROWSER WALK (3 pages without cookie vs 15 with cookie)
-    $threshold_walk = $has_valid_cookie ? 15 : 3;
+    // TRAP 2: DATACENTER BROWSER WALK (8 pages without cookie vs 35 with cookie)
+    // Real visitors on a VPN or corporate proxy easily view 5-25 pages in 5 min;
+    // when the threshold is reached, serve a proof-of-work challenge first and
+    // escalate to the ban ladder only if a headless scraper ignores the cookie
+    // across 25+ distinct URLs.
+    $threshold_walk = $has_valid_cookie ? 35 : 8;
 
     if (count($data['paths']) < $threshold_walk) {
         return;
@@ -10798,9 +10841,15 @@ function cybersec_check_site_walk() {
         . ' ' . $elapsed . 's';
 
     delete_transient($key);
-    cybersec_increment_stat('blocked');
-    cybersec_ban_ip_via_ladder($ip, $reason);
-    cybersec_show_block_page($ip, cybersec_translate('Automated browsing detected. Access denied.'));
+
+    if (!$has_valid_cookie && count($data['paths']) >= 25) {
+        cybersec_increment_stat('blocked');
+        cybersec_ban_ip_via_ladder($ip, $reason);
+        cybersec_show_block_page($ip, cybersec_translate('Automated browsing detected. Access denied.'));
+        exit;
+    }
+
+    cybersec_show_block_page($ip, cybersec_translate('Challenge') . ' (' . $reason . ')');
     exit;
 }
 
@@ -12128,6 +12177,58 @@ function cybersec_match_sql_injection($data) {
  * @param string $method Label recorded in unblocks.log.
  * @return bool
  */
+/**
+ * Returns the stored reason for an active temporary block on $ip, or ''.
+ *
+ * @param string $ip Visitor IP.
+ * @return string
+ */
+function cybersec_temp_block_reason_for($ip) {
+    $blocks = get_option(CYBERSEC_TEMP_BLOCKS_OPTION, array());
+    $key    = cybersec_temp_block_key_for($ip, $blocks);
+
+    if ($key !== null && is_array($blocks[$key]) && !empty($blocks[$key]['reason'])) {
+        return (string) $blocks[$key]['reason'];
+    }
+
+    $row = cybersec_tb_get($ip);
+    if (is_array($row) && !empty($row['reason'])) {
+        return (string) $row['reason'];
+    }
+
+    return '';
+}
+
+/**
+ * Returns true when an active temporary block on $ip was issued for hard
+ * evidence of an attack (brute force, hidden-file probe, XSS, SQL injection,
+ * 404 scanner, manual subnet block) rather than a heuristic rate/referer/UA
+ * signal. A solved proof-of-work challenge may lift a single-IP heuristic
+ * temporary block, but never a hard attack penalty.
+ *
+ * @param string $ip Visitor IP.
+ * @return bool
+ */
+function cybersec_temp_block_is_hard($ip) {
+    $blocks = get_option(CYBERSEC_TEMP_BLOCKS_OPTION, array());
+    $key    = cybersec_temp_block_key_for($ip, $blocks);
+
+    // A subnet-wide temporary block is an explicit administrative rule.
+    if ($key !== null && strpos((string) $key, '/') !== false) {
+        return true;
+    }
+
+    $reason = cybersec_temp_block_reason_for($ip);
+    if ($reason === '') {
+        return false;
+    }
+
+    return (bool) preg_match(
+        '/(?:Brute|Брут|wp-login|Login page|Hidden file|Скан скрытых|system files|системным файлам|XSS|SQL|404|wp2shell|Archivarix|TranslatePress|Author enumeration|Directory scanning|Bot tool|Blocked User-Agent|SEO crawler)/iu',
+        $reason
+    );
+}
+
 function cybersec_remove_all_blocks($ip, $method = 'human-test') {
     if (empty($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
         return false;
@@ -12135,15 +12236,13 @@ function cybersec_remove_all_blocks($ip, $method = 'human-test') {
 
     // Remove block records
 
-    // Remove the temporary block only for an administrator-authorised unblock.
-    //
-    // A temporary block is a punishment handed out for observed behaviour
-    // (brute force, flood, scanner). Letting a solved challenge clear it made
-    // the ladder self-defeating: the block page carries the PoW widget, so the
-    // blocked client could solve it and walk out of the penalty immediately.
-    // For a challenge solve the temporary block therefore stands until it
-    // expires on its own; only the emailed, single-use admin link lifts it.
-    if ($method !== 'human-test') {
+    // Remove the temporary block for an administrator-authorised unblock, or
+    // for a solved challenge when the block came from a heuristic signal
+    // (rate limit, referer rate, site walk, UA anomaly) rather than hard
+    // attack evidence (brute force, hidden-file probing, XSS/SQLi, 404 scan).
+    // This keeps hard penalties non-negotiable while preventing real visitors
+    // from being trapped on a 403 page whose PoW widget can never unlock them.
+    if ($method !== 'human-test' || !cybersec_temp_block_is_hard($ip)) {
         // Direct entry only: a subnet entry belongs to the administrator's
         // subnet decision, not to this single visitor.
         cybersec_remove_temp_block($ip);
@@ -13255,7 +13354,7 @@ function cybersec_rate_limiting(){
         $off=get_option(CYBERSEC_REPEAT_OPTION,array()); 
         $bc=isset($off[$ip])?$off[$ip]['count']:0;
         
-        $should_permaban = ($bc >= 3 || $r >= $mr + 5);
+        $should_permaban = ($bc >= 3 || $r >= max($mr * 2, $mr + 30));
         
         if(!$should_permaban) { 
             cybersec_increment_stat('blocked'); 
@@ -13289,16 +13388,19 @@ function cybersec_rest_api_protection(){ $s=cybersec_get_settings(); if(empty($s
 
     // Anonymous clients cannot pull the whole site in one request: /wp/v2/posts
     // accepted posts_per_page=100 and turned the REST API into a free scraper.
+    // Capped at 50 (filterable via 'cybersec_rest_max_per_page') so public
+    // grids, calendars and block-editor query loops of 12-48 items work intact.
     // Logged-in users keep full pagination.
     add_filter('rest_post_query', function($args, $request) {
         if (is_user_logged_in()) {
             return $args;
         }
 
+        $cap      = max(10, (int) apply_filters('cybersec_rest_max_per_page', 50));
         $per_page = isset($args['posts_per_page']) ? (int) $args['posts_per_page'] : 10;
 
-        if ($per_page > 10) {
-            $args['posts_per_page'] = 10;
+        if ($per_page > $cap) {
+            $args['posts_per_page'] = $cap;
         }
 
         return $args;
@@ -13634,7 +13736,7 @@ function cybersec_activate(){
     if(!cybersec_fs_exists(CYBERSEC_LOG_DIR.'index.php')) { cybersec_fs_put_contents(CYBERSEC_LOG_DIR.'index.php','<?php // Silence is golden'); }
     if(get_option(CYBERSEC_PAGES_OPTION)===false) update_option(CYBERSEC_PAGES_OPTION,array());
     if(get_option(CYBERSEC_BOT_OPTIONS)===false) update_option(CYBERSEC_BOT_OPTIONS,cybersec_get_default_bot_options());
-    if(get_option(CYBERSEC_SETTINGS_OPTION)===false) { $default_settings = cybersec_get_settings(); $recommended = array('auto_unblock_minutes'=>30,'alert_threshold'=>20,'alert_minutes'=>5,'brute_max_attempts'=>5,'brute_window_minutes'=>15,'rate_limit_requests'=>20,'rate_limit_window'=>60,'max_revisions'=>5,'auto_clean_logs_days'=>30,'referer_history_threshold'=>1,'referer_rate_1min'=>5,'referer_rate_5min'=>10,'referer_same_page'=>3,'referer_no_proxy_rate'=>3); $default_settings = array_merge($default_settings, $recommended); update_option(CYBERSEC_SETTINGS_OPTION, $default_settings); update_option('cybersec_flood_threshold_v2', 1, true); }
+    if(get_option(CYBERSEC_SETTINGS_OPTION)===false) { $default_settings = cybersec_get_settings(); $recommended = array('auto_unblock_minutes'=>30,'alert_threshold'=>20,'alert_minutes'=>5,'brute_max_attempts'=>5,'brute_window_minutes'=>15,'rate_limit_requests'=>45,'rate_limit_window'=>60,'max_revisions'=>5,'auto_clean_logs_days'=>30,'referer_history_threshold'=>1,'referer_rate_1min'=>15,'referer_rate_5min'=>30,'referer_same_page'=>10,'referer_no_proxy_rate'=>10); $default_settings = array_merge($default_settings, $recommended); update_option(CYBERSEC_SETTINGS_OPTION, $default_settings); update_option('cybersec_flood_threshold_v2', 1, true); update_option('cybersec_flood_threshold_v3', 1, true); }
     if(get_option(CYBERSEC_WHITELIST_OPTION)===false) update_option(CYBERSEC_WHITELIST_OPTION,array());
     if(get_option(CYBERSEC_TEMP_BLOCKS_OPTION)===false) update_option(CYBERSEC_TEMP_BLOCKS_OPTION,array());
     if(get_option(CYBERSEC_BRUTE_OPTION)===false) update_option(CYBERSEC_BRUTE_OPTION,array());

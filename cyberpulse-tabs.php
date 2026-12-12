@@ -131,6 +131,12 @@ function cybersec_enqueue_admin_assets($hook) {
             'testError'     => cybersec_translate('Test error. Try again later.'),
             'connectionError' => cybersec_translate('Connection error.'),
             'found'         => cybersec_translate('found'),
+            'sending'       => cybersec_translate('Sending...'),
+            'sendMessage'   => cybersec_translate('Send Message'),
+            'messageSent'   => cybersec_translate('Message sent! We will respond within 24 hours.'),
+            'sendFailed'    => cybersec_translate('Could not send message. Please try again later or use the forum.'),
+            'invalidEmail'  => cybersec_translate('Please enter a valid email address.'),
+            'emptyMessage'  => cybersec_translate('Please enter a message.'),
         ),
         'urls' => array(
             'adminPage' => admin_url('admin.php?page=cyber-security'),
@@ -139,6 +145,131 @@ function cybersec_enqueue_admin_assets($hook) {
     ));
 }
 add_action('admin_enqueue_scripts', 'cybersec_enqueue_admin_assets');
+
+/**
+ * Renders the optional deactivation feedback dialog on the WordPress Plugins screen.
+ *
+ * Strictly non-blocking: "Skip & Deactivate" immediately follows the native
+ * deactivation URL with zero network requests. Sending feedback is optional and
+ * includes technical environment details only when the user checks the box.
+ */
+add_action('admin_footer-plugins.php', function () {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+    $nonce = wp_create_nonce('cybersec_ajax_action');
+    ?>
+    <style>
+        #cp-deact-backdrop{position:fixed;inset:0;z-index:100050;background:rgba(7,10,13,0.72);display:none;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+        #cp-deact-backdrop.is-open{display:flex;}
+        .cp-deact-dialog{background:#121712;color:#e2e8f0;border:1px solid rgba(0,224,72,0.35);border-radius:8px;max-width:480px;width:100%;padding:22px 24px;box-shadow:0 16px 40px rgba(0,0,0,0.5);}
+        .cp-deact-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:15px;font-weight:700;color:#fff;}
+        .cp-deact-header span{display:inline-flex;align-items:center;gap:8px;}
+        .cp-deact-close{background:none;border:none;color:#94a3b8;font-size:20px;line-height:1;cursor:pointer;padding:0 4px;}
+        .cp-deact-close:hover{color:#fff;}
+        .cp-deact-desc{font-size:13px;color:#94a3b8;margin:0 0 14px 0;line-height:1.5;}
+        .cp-deact-reasons{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;}
+        .cp-deact-reason{display:flex;align-items:center;gap:8px;font-size:13px;color:#e2e8f0;cursor:pointer;padding:6px 10px;border-radius:5px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);}
+        .cp-deact-reason:hover{border-color:rgba(0,224,72,0.35);background:rgba(0,224,72,0.05);}
+        .cp-deact-reason input{margin:0;}
+        .cp-deact-textarea{width:100%;min-height:68px;padding:8px 10px;border-radius:5px;border:1px solid rgba(255,255,255,0.16);background:#0c100c;color:#fff;font-size:12.5px;margin-bottom:10px;box-sizing:border-box;resize:vertical;}
+        .cp-deact-textarea:focus{border-color:#00e048;outline:none;}
+        .cp-deact-diag{display:flex;align-items:flex-start;gap:7px;font-size:11.5px;color:#94a3b8;margin-bottom:16px;cursor:pointer;line-height:1.4;}
+        .cp-deact-diag input{margin-top:2px;}
+        .cp-deact-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,0.08);padding-top:14px;}
+        .cp-deact-skip{color:#94a3b8;text-decoration:none;font-size:12.5px;}
+        .cp-deact-skip:hover{color:#fff;text-decoration:underline;}
+        .cp-deact-btns{display:flex;gap:8px;}
+        .cp-deact-btn{padding:7px 14px;border-radius:5px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#e2e8f0;}
+        .cp-deact-btn--primary{background:#00e048;border-color:#00e048;color:#0a100a;font-weight:700;}
+        .cp-deact-btn--primary:hover{background:#00c63f;}
+        .cp-deact-btn[aria-disabled="true"]{opacity:0.8;cursor:progress;background:#00e048;border-color:#00e048;color:#0a100a;}
+    </style>
+    <div id="cp-deact-backdrop" role="dialog" aria-modal="true" aria-labelledby="cp-deact-title">
+        <div class="cp-deact-dialog">
+            <div class="cp-deact-header">
+                <span id="cp-deact-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="20" height="20"><path d="M 18.0,4.5 C 10.9,4.5 6.8,6.8 6.8,10.4 C 7.0,25.8 16.0,30.9 18.0,32.3 C 20.0,30.9 29.0,25.8 29.2,10.4 C 29.2,6.8 25.1,4.5 18.0,4.5 Z" fill="none" stroke="#00e048" stroke-width="2"/><path fill="none" stroke="#00e048" stroke-width="1.5" d="M 9.0,18.0 L 13.2,18.0 L 15.0,14.0 L 18.0,23.6 L 21.0,10.0 L 22.8,18.0 L 27.0,18.0"/></svg>
+                    <?php echo esc_html(cybersec_translate('Quick Feedback — CyberPulse')); ?>
+                </span>
+                <button type="button" class="cp-deact-close" id="cp-deact-close" aria-label="<?php echo esc_attr(cybersec_translate('Close')); ?>">&times;</button>
+            </div>
+            <p class="cp-deact-desc"><?php echo esc_html(cybersec_translate('If you have a moment, please let us know why you are deactivating CyberPulse. Your feedback helps us fix false positives and improve the plugin:')); ?></p>
+            <div class="cp-deact-reasons">
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="False positive / blocked legitimate visitors or bots"> <span><?php echo esc_html(cybersec_translate('Blocked legitimate visitors, search bots, or my own IP (403)')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Conflict with another plugin, theme, or caching"> <span><?php echo esc_html(cybersec_translate('Conflict with another plugin, theme, or caching')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Missing a feature or difficult to configure"> <span><?php echo esc_html(cybersec_translate('Missing a needed feature or difficult to configure')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Temporary deactivation / troubleshooting" checked> <span><?php echo esc_html(cybersec_translate('Temporary deactivation for testing / troubleshooting')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Switched to another security plugin or CyberPulse PRO"> <span><?php echo esc_html(cybersec_translate('Switched to another plugin or upgrading to CyberPulse PRO')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Other"> <span><?php echo esc_html(cybersec_translate('Other reason')); ?></span></label>
+            </div>
+            <textarea class="cp-deact-textarea" id="cp-deact-details" placeholder="<?php echo esc_attr(cybersec_translate('Optional: tell us what went wrong or how we can help...')); ?>"></textarea>
+            <label class="cp-deact-diag">
+                <input type="checkbox" id="cp-deact-diag">
+                <span><?php echo esc_html(cybersec_translate('Include site URL and WordPress/PHP version so the developer can reproduce the issue')); ?></span>
+            </label>
+            <div class="cp-deact-actions">
+                <a href="#" class="cp-deact-skip" id="cp-deact-skip"><?php echo esc_html(cybersec_translate('Skip & Deactivate')); ?></a>
+                <div class="cp-deact-btns">
+                    <button type="button" class="cp-deact-btn" id="cp-deact-cancel"><?php echo esc_html(cybersec_translate('Cancel')); ?></button>
+                    <button type="button" class="cp-deact-btn cp-deact-btn--primary" id="cp-deact-submit"><?php echo esc_html(cybersec_translate('Send & Deactivate')); ?></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+    (function(){
+        var row = document.querySelector('tr[data-slug="cyberpulse"] .deactivate a, tr[data-plugin^="cyberpulse/"] .deactivate a');
+        var backdrop = document.getElementById('cp-deact-backdrop');
+        if (!row || !backdrop) return;
+        var targetHref = '';
+        var skipLink = document.getElementById('cp-deact-skip');
+        var cancelBtn = document.getElementById('cp-deact-cancel');
+        var closeBtn = document.getElementById('cp-deact-close');
+        var submitBtn = document.getElementById('cp-deact-submit');
+
+        function closeModal() {
+            backdrop.classList.remove('is-open');
+        }
+        row.addEventListener('click', function(e) {
+            targetHref = row.getAttribute('href') || '';
+            if (!targetHref) return;
+            e.preventDefault();
+            if (skipLink) skipLink.setAttribute('href', targetHref);
+            backdrop.classList.add('is-open');
+        });
+        if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        backdrop.addEventListener('click', function(e) {
+            if (e.target === backdrop) closeModal();
+        });
+        if (submitBtn) {
+            submitBtn.addEventListener('click', function() {
+                if (submitBtn.getAttribute('aria-disabled') === 'true') return;
+                submitBtn.setAttribute('aria-disabled', 'true');
+                var checked = document.querySelector('input[name="cp_deact_reason"]:checked');
+                var reason = checked ? checked.value : 'Not specified';
+                var details = (document.getElementById('cp-deact-details') || {}).value || '';
+                var diag = (document.getElementById('cp-deact-diag') || {}).checked ? '1' : '';
+
+                var fd = new FormData();
+                fd.append('action', 'cybersec_send_feedback');
+                fd.append('cybersec_ajax_nonce', <?php echo wp_json_encode($nonce); ?>);
+                fd.append('feedback_kind', 'deactivation');
+                fd.append('reason', reason);
+                fd.append('message', details);
+                if (diag) fd.append('include_diag', '1');
+
+                fetch(ajaxurl, { method: 'POST', body: fd, credentials: 'same-origin' })
+                    .then(function() { window.location.href = targetHref; })
+                    .catch(function() { window.location.href = targetHref; });
+            });
+        }
+    })();
+    </script>
+    <?php
+});
+
 
 /**
  * Renders the CyberPulse admin page and processes its form actions.
@@ -296,10 +427,10 @@ function cybersec_admin_page(){
             'hide_plugins_themes'=>isset($_POST['cybersec_hide_wp'])?1:0,
             'referer_safe_check'=>isset($_POST['cybersec_referer_safe_check'])?1:0,
             'referer_history_threshold'=>max(0,(int)(isset($_POST['cybersec_referer_history_threshold']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_history_threshold'])) : 1)),
-            'referer_rate_1min'=>max(1,(int)(isset($_POST['cybersec_referer_rate_1min']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_rate_1min'])) : 5)),
-            'referer_rate_5min'=>max(1,(int)(isset($_POST['cybersec_referer_rate_5min']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_rate_5min'])) : 10)),
-            'referer_same_page'=>max(1,(int)(isset($_POST['cybersec_referer_same_page']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_same_page'])) : 3)),
-            'referer_no_proxy_rate'=>max(1,(int)(isset($_POST['cybersec_referer_no_proxy_rate']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_no_proxy_rate'])) : 3)),
+            'referer_rate_1min'=>max(1,(int)(isset($_POST['cybersec_referer_rate_1min']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_rate_1min'])) : 15)),
+            'referer_rate_5min'=>max(1,(int)(isset($_POST['cybersec_referer_rate_5min']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_rate_5min'])) : 30)),
+            'referer_same_page'=>max(1,(int)(isset($_POST['cybersec_referer_same_page']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_same_page'])) : 10)),
+            'referer_no_proxy_rate'=>max(1,(int)(isset($_POST['cybersec_referer_no_proxy_rate']) ? sanitize_text_field(wp_unslash($_POST['cybersec_referer_no_proxy_rate'])) : 10)),
             'hide_wp_version'=>isset($_POST['cybersec_hide_wp_version'])?1:0,
             'remove_script_versions'=>isset($_POST['cybersec_remove_script_versions'])?1:0,
             'hide_login_errors'=>isset($_POST['cybersec_hide_login_errors'])?1:0,
@@ -309,7 +440,7 @@ function cybersec_admin_page(){
             'track_user_agents'=>isset($_POST['cybersec_track_user_agents'])?1:0,
             'force_secure_cookies'=>isset($_POST['cybersec_force_secure_cookies'])?1:0,
             'rate_limiting_enabled'=>isset($_POST['cybersec_rate_limiting_enabled'])?1:0,
-            'rate_limit_requests'=>max(1,(int)(isset($_POST['cybersec_rate_limit_requests']) ? sanitize_text_field(wp_unslash($_POST['cybersec_rate_limit_requests'])) : 20)),
+            'rate_limit_requests'=>max(1,(int)(isset($_POST['cybersec_rate_limit_requests']) ? sanitize_text_field(wp_unslash($_POST['cybersec_rate_limit_requests'])) : 45)),
             'rate_limit_window'=>max(1,(int)(isset($_POST['cybersec_rate_limit_window']) ? sanitize_text_field(wp_unslash($_POST['cybersec_rate_limit_window'])) : 60)),
             'rest_api_protection'=>isset($_POST['cybersec_rest_api_protection'])?1:0,
             'auto_clean_logs_days'=>max(0,(int)(isset($_POST['cybersec_auto_clean_logs_days']) ? sanitize_text_field(wp_unslash($_POST['cybersec_auto_clean_logs_days'])) : 30)),
@@ -2337,10 +2468,10 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                     </div>
                     <table class="form-table" style="margin:0;">
                         <tr><th style="width:180px;vertical-align:top;"><?php echo esc_html(cybersec_translate('Block history')); ?></th><td><input type="number" name="cybersec_referer_history_threshold" value="<?php echo (int)($rs_defaults['history_threshold'] ?? 1); ?>" min="0" max="100" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('or more')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block IPs that have had this many temporary blocks previously (0 = don\'t check history).')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 1.')); ?></strong></span></td></tr>
-                        <tr><th style="vertical-align:top;"><?php echo esc_html(cybersec_translate('Requests per minute')); ?></th><td><input type="number" name="cybersec_referer_rate_1min" value="<?php echo (int)($rs_defaults['rate_1min'] ?? 5); ?>" min="1" max="100" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('or more')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block when exceeding request rate per minute without Referer.')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 5.')); ?></strong></span></td></tr>
-                        <tr><th style="vertical-align:top;"><?php echo esc_html(cybersec_translate('Requests per 5 minutes')); ?></th><td><input type="number" name="cybersec_referer_rate_5min" value="<?php echo (int)($rs_defaults['rate_5min'] ?? 10); ?>" min="1" max="500" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('or more')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block when exceeding total requests in 5 minutes.')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 10.')); ?></strong></span></td></tr>
-                        <tr><th style="vertical-align:top;"><?php echo esc_html(cybersec_translate('Hits per same page')); ?></th><td><input type="number" name="cybersec_referer_same_page" value="<?php echo (int)($rs_defaults['same_page'] ?? 3); ?>" min="1" max="50" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('or more')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block when repeatedly accessing the same page within 5 minutes.')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 3.')); ?></strong></span></td></tr>
-                        <tr><th style="vertical-align:top;"><?php echo esc_html(cybersec_translate('Activity without proxy')); ?></th><td><input type="number" name="cybersec_referer_no_proxy_rate" value="<?php echo (int)($rs_defaults['no_proxy_rate'] ?? 3); ?>" min="1" max="100" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('requests')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block requests without proxy signs (X-Forwarded-For, Via) when exceeding threshold in 5 minutes.')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 3.')); ?></strong></span></td></tr>
+                        <tr><th style="vertical-align:top;"><?php echo esc_html(cybersec_translate('Requests per minute')); ?></th><td><input type="number" name="cybersec_referer_rate_1min" value="<?php echo (int)($rs_defaults['rate_1min'] ?? 15); ?>" min="1" max="100" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('or more')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block when exceeding request rate per minute without Referer.')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 15.')); ?></strong></span></td></tr>
+                        <tr><th style="vertical-align:top;"><?php echo esc_html(cybersec_translate('Requests per 5 minutes')); ?></th><td><input type="number" name="cybersec_referer_rate_5min" value="<?php echo (int)($rs_defaults['rate_5min'] ?? 30); ?>" min="1" max="500" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('or more')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block when exceeding total requests in 5 minutes.')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 30.')); ?></strong></span></td></tr>
+                        <tr><th style="vertical-align:top;"><?php echo esc_html(cybersec_translate('Hits per same page')); ?></th><td><input type="number" name="cybersec_referer_same_page" value="<?php echo (int)($rs_defaults['same_page'] ?? 10); ?>" min="1" max="50" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('or more')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block when repeatedly accessing the same page within 5 minutes.')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 10.')); ?></strong></span></td></tr>
+                        <tr><th style="vertical-align:top;"><?php echo esc_html(cybersec_translate('Activity without proxy')); ?></th><td><input type="number" name="cybersec_referer_no_proxy_rate" value="<?php echo (int)($rs_defaults['no_proxy_rate'] ?? 10); ?>" min="1" max="100" style="width:70px;"> <strong><?php echo esc_html(cybersec_translate('requests')); ?></strong><br><span style="font-size:11px;color:var(--sw-text-secondary);"><?php echo esc_html(cybersec_translate('Block requests without proxy signs (X-Forwarded-For, Via) when exceeding threshold in 5 minutes.')); ?> <strong style="color:var(--sw-accent);"><?php echo esc_html(cybersec_translate('Recommended: 10.')); ?></strong></span></td></tr>
                     </table>
                 </div>
             </div>
@@ -2736,6 +2867,122 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
             </div>
         </div>
 
+        <!-- ========== 6.10 CYBERPULSE PRO EDITION SHOWCASE ========== -->
+        <div class="sw-setting-block" style="margin-top:16px;">
+            <div class="cp-pro-showcase">
+                <div class="cp-pro-showcase__top">
+                    <div class="cp-pro-showcase__hero-left">
+                        <div class="cp-pro-showcase__emblem" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="32" height="32">
+                                <path d="M 18.0,4.5 C 10.9,4.5 6.8,6.8 6.8,10.4 C 7.0,25.8 16.0,30.9 18.0,32.3 C 20.0,30.9 29.0,25.8 29.2,10.4 C 29.2,6.8 25.1,4.5 18.0,4.5 Z" fill="none" stroke="var(--sw-accent, #00e048)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path fill="none" stroke="var(--sw-accent, #00e048)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M 9.0,18.0 L 13.2,18.0 L 15.0,14.0 L 18.0,23.6 L 21.0,10.0 L 22.8,18.0 L 27.0,18.0"/>
+                            </svg>
+                        </div>
+                        <div class="cp-pro-showcase__intro">
+                            <div class="cp-pro-showcase__eyebrow">
+                                <strong class="cp-pro-showcase__title"><?php echo esc_html(cybersec_translate('Unlock Maximum Protection with CyberPulse PRO')); ?></strong>
+                                <span class="cp-pro-showcase__badge">PRO</span>
+                                <span class="cp-pro-showcase__tag"><?php echo esc_html(cybersec_translate('22+ Exclusive Modules')); ?></span>
+                            </div>
+                            <p class="cp-pro-showcase__subtitle">
+                                <?php echo esc_html(cybersec_translate('While the free edition stops bots and brute force, CyberPulse PRO adds collective threat intelligence, malware & core integrity scanning, Cloudflare Turnstile, 2FA, and zero-day WAF protection.')); ?>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="cp-pro-showcase__cta-box">
+                        <a href="https://cyberpulse-security.com/#pricing" target="_blank" rel="noopener noreferrer" class="button cp-pro-showcase__btn-primary">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            <?php echo esc_html(cybersec_translate('View Plans & Pricing')); ?>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+                        </a>
+                        <a href="https://cyberpulse-security.com/#comparison" target="_blank" rel="noopener noreferrer" class="cp-pro-showcase__btn-secondary">
+                            <?php echo esc_html(cybersec_translate('Compare Free vs PRO')); ?> &rarr;
+                        </a>
+                    </div>
+                </div>
+
+                <div class="cp-pro-showcase__kpis">
+                    <div class="cp-pro-kpi">
+                        <span class="cp-pro-kpi__num">15 <?php echo esc_html(cybersec_translate('min')); ?></span>
+                        <span class="cp-pro-kpi__label"><?php echo esc_html(cybersec_translate('Global ban via Pulse Sync')); ?></span>
+                    </div>
+                    <div class="cp-pro-kpi">
+                        <span class="cp-pro-kpi__num">195</span>
+                        <span class="cp-pro-kpi__label"><?php echo esc_html(cybersec_translate('Countries in Geo-Blocking')); ?></span>
+                    </div>
+                    <div class="cp-pro-kpi">
+                        <span class="cp-pro-kpi__num">~1 500</span>
+                        <span class="cp-pro-kpi__label"><?php echo esc_html(cybersec_translate('WP Core files verified')); ?></span>
+                    </div>
+                    <div class="cp-pro-kpi">
+                        <span class="cp-pro-kpi__num">0%</span>
+                        <span class="cp-pro-kpi__label"><?php echo esc_html(cybersec_translate('Chance for Ghost IP bots')); ?></span>
+                    </div>
+                </div>
+
+                <div class="cp-pro-showcase__pillars">
+                    <div class="cp-pro-pillar">
+                        <div class="cp-pro-pillar__title">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                            <span><?php echo esc_html(cybersec_translate('Network & Edge Defense')); ?></span>
+                        </div>
+                        <ul class="cp-pro-pillar__list">
+                            <li><strong>Pulse Sync:</strong> <?php echo esc_html(cybersec_translate('collective immunity across all PRO sites in 15 min')); ?></li>
+                            <li><strong>Ghost IP Protection:</strong> <?php echo esc_html(cybersec_translate('blocks bots without ASN & reverse DNS')); ?></li>
+                            <li><strong>Cloudflare Turnstile &amp; Edge:</strong> <?php echo esc_html(cybersec_translate('smart invisible captcha + edge firewall sync')); ?></li>
+                            <li><strong>Threat Intelligence:</strong> <?php echo esc_html(cybersec_translate('blocklist.de, Tor exit nodes & AbuseIPDB feeds')); ?></li>
+                        </ul>
+                    </div>
+
+                    <div class="cp-pro-pillar">
+                        <div class="cp-pro-pillar__title">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            <span><?php echo esc_html(cybersec_translate('Malware, Core & Deep WAF')); ?></span>
+                        </div>
+                        <ul class="cp-pro-pillar__list">
+                            <li><strong><?php echo esc_html(cybersec_translate('Malware Scanner')); ?>:</strong> <?php echo esc_html(cybersec_translate('daily scan for PHP backdoors, eval & base64')); ?></li>
+                            <li><strong><?php echo esc_html(cybersec_translate('WP Core Checksums')); ?>:</strong> <?php echo esc_html(cybersec_translate('official hash verification & 1-click file restore')); ?></li>
+                            <li><strong><?php echo esc_html(cybersec_translate('File Quarantine')); ?>:</strong> <?php echo esc_html(cybersec_translate('isolate suspicious files safely + 6h integrity monitor')); ?></li>
+                            <li><strong><?php echo esc_html(cybersec_translate('Deep WAF & Upload Shield')); ?>:</strong> <?php echo esc_html(cybersec_translate('blocks LFI, PHP shells & SVG exploits')); ?></li>
+                        </ul>
+                    </div>
+
+                    <div class="cp-pro-pillar">
+                        <div class="cp-pro-pillar__title">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <span><?php echo esc_html(cybersec_translate('Access, Content & Reports')); ?></span>
+                        </div>
+                        <ul class="cp-pro-pillar__list">
+                            <li><strong><?php echo esc_html(cybersec_translate('2FA & Session Guard')); ?>:</strong> <?php echo esc_html(cybersec_translate('App/Email 2FA + browser/network cookie binding')); ?></li>
+                            <li><strong>Security Admin PIN:</strong> <?php echo esc_html(cybersec_translate('bcrypt PIN locking plugin, theme & user changes')); ?></li>
+                            <li><strong><?php echo esc_html(cybersec_translate('Geo-Blocking (195 Countries)')); ?>:</strong> <?php echo esc_html(cybersec_translate('country allow/deny lists & custom redirects')); ?></li>
+                            <li><strong><?php echo esc_html(cybersec_translate('Copy Protection & Anti-Spam')); ?>:</strong> <?php echo esc_html(cybersec_translate('anti-copy, SEO bot block & weekly email reports')); ?></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="cp-pro-showcase__bottom">
+                    <div class="cp-pro-showcase__tags">
+                        <span class="cp-pro-chip">🌐 <?php echo esc_html(cybersec_translate('Pulse Sync Network')); ?></span>
+                        <span class="cp-pro-chip">👻 <?php echo esc_html(cybersec_translate('Ghost IP Protection')); ?></span>
+                        <span class="cp-pro-chip">☁️ Cloudflare Turnstile</span>
+                        <span class="cp-pro-chip">🔐 <?php echo esc_html(cybersec_translate('2FA (App + Email)')); ?></span>
+                        <span class="cp-pro-chip">🌍 <?php echo esc_html(cybersec_translate('Geo-Blocking (195 Countries)')); ?></span>
+                        <span class="cp-pro-chip">🔍 <?php echo esc_html(cybersec_translate('Malware Scanner')); ?></span>
+                        <span class="cp-pro-chip">🧬 <?php echo esc_html(cybersec_translate('WP Core Checksums')); ?></span>
+                        <span class="cp-pro-chip">🧯 <?php echo esc_html(cybersec_translate('File Quarantine')); ?></span>
+                        <span class="cp-pro-chip">🛡️ <?php echo esc_html(cybersec_translate('Deep WAF')); ?></span>
+                        <span class="cp-pro-chip">📤 <?php echo esc_html(cybersec_translate('Upload Shield')); ?></span>
+                        <span class="cp-pro-chip">🔒 Security Admin PIN</span>
+                        <span class="cp-pro-chip">🧠 <?php echo esc_html(cybersec_translate('Behavioral Analysis')); ?></span>
+                        <span class="cp-pro-chip">📝 <?php echo esc_html(cybersec_translate('Copy Protection')); ?></span>
+                        <span class="cp-pro-chip">🕷️ <?php echo esc_html(cybersec_translate('SEO Crawler Block')); ?></span>
+                        <span class="cp-pro-chip">📧 <?php echo esc_html(cybersec_translate('Anti-Spam & Weekly Reports')); ?></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <button type="submit" name="cybersec_save_settings" class="button button-primary cp-save-cta">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><?php echo esc_html(cybersec_translate('Save Settings')); ?>
 </button>
@@ -2894,29 +3141,91 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
     </div>
 </div>
 
-<!-- PRO upgrade banner -->
-    <!-- ========== 7.2 UPGRADE TO PRO ========== -->
-<div class="card" style="max-width:100%;padding:20px 24px;margin-bottom:20px;text-align:center;border:2px solid var(--sw-warning-border);background:var(--sw-card-bg-alt);">
-    <div style="font-size:40px;margin-bottom:12px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
-    <h2 style="margin:0 0 8px 0;font-size:1rem;color:var(--sw-warning);"><?php echo esc_html(cybersec_translate('Upgrade to PRO')); ?></h2>
-    <p style="color:var(--sw-text-secondary);font-size:0.8rem;margin-bottom:16px;max-width:600px;margin-left:auto;margin-right:auto;">
-        <?php echo esc_html(cybersec_translate('Get advanced protection: Malware Scanner, DDoS Protection, Geo-blocking, 2FA, Content Protection, and more.')); ?>
-    </p>
-<a href="https://cyberpulse-security.com" target="_blank" rel="noopener noreferrer"
-       style="display:inline-flex;align-items:center;gap:8px;padding:12px 28px;font-size:0.85rem;font-weight:800;
-              background:linear-gradient(135deg,#ffb800 0%,#f59e0b 100%);border:2px solid #e09600;color:#1a1e18;
-              border-radius:var(--sw-radius);text-decoration:none;transition:all 0.2s;white-space:nowrap;
-              box-shadow:0 4px 15px rgba(255,184,0,0.3);">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><?php echo esc_html(cybersec_translate('View Plans & Pricing')); ?>
-    </a>
+<!-- ========== 7.2 UNIFIED FOOTER BAR & DIRECT SUPPORT ========== -->
+<div class="card cp-footer-dock">
+    <div class="cp-footer-dock__brand">
+        <span class="cp-footer-dock__logo">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="22" height="22" class="cybersec-logo-footer">
+                <path d="M 18.0,4.5 C 10.9,4.5 6.8,6.8 6.8,10.4 C 7.0,25.8 16.0,30.9 18.0,32.3 C 20.0,30.9 29.0,25.8 29.2,10.4 C 29.2,6.8 25.1,4.5 18.0,4.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M 9.0,18.0 L 13.2,18.0 L 15.0,14.0 L 18.0,23.6 L 21.0,10.0 L 22.8,18.0 L 27.0,18.0"/>
+            </svg>
+        </span>
+        <div>
+            <div class="cp-footer-dock__title">
+                <strong>CyberPulse Security</strong>
+                <span class="cp-footer-dock__ver">v<?php echo esc_html(CYBERSEC_VERSION); ?></span>
+                <span class="cp-footer-dock__status"><span class="cp-footer-dock__dot"></span><?php echo esc_html(cybersec_translate('Protection is active')); ?></span>
+            </div>
+            <div class="cp-footer-dock__sub">
+                <?php echo esc_html(cybersec_translate('Have a question, found a false positive, or need help configuring the firewall?')); ?>
+            </div>
+        </div>
+    </div>
+    <div class="cp-footer-dock__actions">
+        <button type="button" class="button button-primary button-small" id="cp-open-support-modal">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <?php echo esc_html(cybersec_translate('Contact Support')); ?>
+        </button>
+        <a href="https://wordpress.org/support/plugin/cyberpulse/" target="_blank" rel="noopener noreferrer" class="button button-small">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <?php echo esc_html(cybersec_translate('WP.org Forum')); ?>
+        </a>
+        <a href="https://cyberpulse-security.com" target="_blank" rel="noopener noreferrer" class="cp-footer-dock__link">
+            cyberpulse-security.com
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+        </a>
+    </div>
 </div>
 
-<div class="sw-footer-brand">
-    <span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="20" height="20" class="cybersec-logo-footer" >
-        <path d="M 18.0,4.5 C 10.9,4.5 6.8,6.8 6.8,10.4 C 7.0,25.8 16.0,30.9 18.0,32.3 C 20.0,30.9 29.0,25.8 29.2,10.4 C 29.2,6.8 25.1,4.5 18.0,4.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <path fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M 9.0,18.0 L 13.2,18.0 L 15.0,14.0 L 18.0,23.6 L 21.0,10.0 L 22.8,18.0 L 27.0,18.0"/>
-    </svg>CyberPulse Security v<?php echo esc_html(CYBERSEC_VERSION); ?></span>
+<!-- Direct Support Modal -->
+<div id="cp-support-modal-backdrop" class="cp-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cp-support-modal-title">
+    <div class="cp-modal-dialog cp-modal-dialog--wide">
+        <div class="cp-modal-header" style="justify-content:space-between;">
+            <span style="display:inline-flex;align-items:center;gap:8px;" id="cp-support-modal-title">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--sw-accent);"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span><?php echo esc_html(cybersec_translate('Direct Support — CyberPulse Security')); ?></span>
+            </span>
+            <button type="button" class="cp-modal-close" id="cp-support-modal-close" aria-label="<?php echo esc_attr(cybersec_translate('Close')); ?>">&times;</button>
+        </div>
+        <div class="cp-modal-body" style="white-space:normal;margin-bottom:0;">
+            <p style="margin:0 0 12px 0;font-size:12px;color:var(--sw-text-secondary);">
+                <?php echo esc_html(cybersec_translate('Have questions, suggestions, or need help? Send a message directly to the developer — we respond within 24 hours.')); ?>
+            </p>
+            <form id="cp-support-form" autocomplete="off">
+                <div class="cp-support-grid">
+                    <div class="cp-support-field">
+                        <label for="cp-support-name"><?php echo esc_html(cybersec_translate('Name')); ?></label>
+                        <input type="text" id="cp-support-name" name="name" value="" placeholder="<?php echo esc_attr(cybersec_translate('Your name')); ?>">
+                    </div>
+                    <div class="cp-support-field">
+                        <label for="cp-support-email">Email *</label>
+                        <input type="email" id="cp-support-email" name="email" required value="" placeholder="your@email.com">
+                    </div>
+                </div>
+                <div class="cp-support-field">
+                    <label for="cp-support-subject"><?php echo esc_html(cybersec_translate('Subject')); ?></label>
+                    <input type="text" id="cp-support-subject" name="subject" placeholder="<?php echo esc_attr(cybersec_translate('Brief summary of your question or issue')); ?>">
+                </div>
+                <div class="cp-support-field">
+                    <label for="cp-support-message"><?php echo esc_html(cybersec_translate('Message')); ?> *</label>
+                    <textarea id="cp-support-message" name="message" rows="4" required placeholder="<?php echo esc_attr(cybersec_translate('Describe what happened or what you would like to configure...')); ?>"></textarea>
+                </div>
+                <label class="cp-support-checkbox">
+                    <input type="checkbox" id="cp-support-diag" name="include_diag" value="1" checked>
+                    <span><?php echo esc_html(cybersec_translate('Include technical environment info (Plugin, WordPress & PHP versions, site URL) to speed up diagnostics')); ?></span>
+                </label>
+                <div id="cp-support-status" class="cp-support-status" style="display:none;"></div>
+                <div class="cp-modal-actions" style="margin-top:14px;">
+                    <button type="button" class="button button-small" id="cp-support-cancel"><?php echo esc_html(cybersec_translate('Close')); ?></button>
+                    <button type="submit" class="button button-primary button-small" id="cp-support-submit">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        <?php echo esc_html(cybersec_translate('Send Message')); ?>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
-
+</div>
 <?php
 }

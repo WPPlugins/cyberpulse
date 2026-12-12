@@ -1217,9 +1217,9 @@
      */
     window.setPreset = function(mode, btn) {
         var presets = {
-            strict: { history: 1, rate1: 2, rate5: 3, same: 2, noproxy: 2 },
-            medium: { history: 1, rate1: 5, rate5: 10, same: 3, noproxy: 3 },
-            soft: { history: 3, rate1: 8, rate5: 15, same: 5, noproxy: 5 }
+            strict: { history: 1, rate1: 8, rate5: 15, same: 5, noproxy: 5 },
+            medium: { history: 1, rate1: 15, rate5: 30, same: 10, noproxy: 10 },
+            soft: { history: 3, rate1: 25, rate5: 60, same: 20, noproxy: 20 }
         };
         var p = presets[mode];
         if (!p) return;
@@ -2732,3 +2732,156 @@ window.cpConfirmModal = function(message, onConfirm) {
         setTimeout(function() { okBtn.focus(); }, 30);
     }
 };
+
+/* ==================== DIRECT SUPPORT MODAL ==================== */
+(function() {
+    function initSupportModal() {
+        var backdrop = document.getElementById('cp-support-modal-backdrop');
+        var openBtn  = document.getElementById('cp-open-support-modal');
+        var closeBtn = document.getElementById('cp-support-modal-close');
+        var cancelBtn = document.getElementById('cp-support-cancel');
+        var form     = document.getElementById('cp-support-form');
+        var statusEl = document.getElementById('cp-support-status');
+        var submitBtn = document.getElementById('cp-support-submit');
+
+        if (!backdrop || !form) return;
+
+        function openModal() {
+            if (statusEl) {
+                statusEl.style.display = 'none';
+                statusEl.textContent = '';
+                statusEl.className = 'cp-support-status';
+            }
+            backdrop.classList.add('is-open');
+            var msgInput = document.getElementById('cp-support-message');
+            if (msgInput) {
+                setTimeout(function() { msgInput.focus(); }, 50);
+            }
+        }
+
+        function closeModal() {
+            backdrop.classList.remove('is-open');
+        }
+
+        if (openBtn) openBtn.addEventListener('click', openModal);
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+        backdrop.addEventListener('click', function(e) {
+            if (e.target === backdrop) closeModal();
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && backdrop.classList.contains('is-open')) {
+                closeModal();
+            }
+        });
+
+        // Auto-open when navigated from the Plugins page "Support" link (?cp_support=1).
+        try {
+            var params = new URLSearchParams(window.location.search);
+            if (params.get('cp_support') === '1') {
+                openModal();
+                if (window.history && window.history.replaceState) {
+                    params.delete('cp_support');
+                    var qs = params.toString();
+                    window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+                }
+            }
+        } catch (err) {}
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!submitBtn || submitBtn.getAttribute('aria-disabled') === 'true') return;
+
+            var nameVal    = (document.getElementById('cp-support-name') || {}).value || '';
+            var emailVal   = ((document.getElementById('cp-support-email') || {}).value || '').trim();
+            var subjectVal = (document.getElementById('cp-support-subject') || {}).value || '';
+            var msgVal     = ((document.getElementById('cp-support-message') || {}).value || '').trim();
+            var diagChecked = (document.getElementById('cp-support-diag') || {}).checked;
+
+            if (!emailVal || emailVal.indexOf('@') === -1) {
+                if (statusEl) {
+                    statusEl.textContent = cpI18n('invalidEmail', 'Please enter a valid email address.');
+                    statusEl.className = 'cp-support-status is-error';
+                    statusEl.style.display = 'block';
+                }
+                return;
+            }
+            if (msgVal.length < 2) {
+                if (statusEl) {
+                    statusEl.textContent = cpI18n('emptyMessage', 'Please enter a message.');
+                    statusEl.className = 'cp-support-status is-error';
+                    statusEl.style.display = 'block';
+                }
+                return;
+            }
+
+            var origHtml = submitBtn.innerHTML;
+            submitBtn.setAttribute('aria-disabled', 'true');
+            submitBtn.classList.add('cp-save-busy');
+            submitBtn.textContent = cpI18n('sending', 'Sending...');
+            if (statusEl) statusEl.style.display = 'none';
+
+            var fd = new FormData();
+            fd.append('action', 'cybersec_send_feedback');
+            fd.append('cybersec_ajax_nonce', (typeof cybersecAdmin !== 'undefined' && cybersecAdmin.nonce) ? cybersecAdmin.nonce : '');
+            fd.append('feedback_kind', 'support');
+            fd.append('name', nameVal);
+            fd.append('email', emailVal);
+            fd.append('subject', subjectVal);
+            fd.append('message', msgVal);
+            if (diagChecked) {
+                fd.append('include_diag', '1');
+            }
+
+            var endpoint = (typeof cybersecAdmin !== 'undefined' && cybersecAdmin.ajaxurl) ? cybersecAdmin.ajaxurl : window.ajaxurl;
+
+            fetch(endpoint, {
+                method: 'POST',
+                body: fd,
+                credentials: 'same-origin'
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(res) {
+                    submitBtn.removeAttribute('aria-disabled');
+                    submitBtn.classList.remove('cp-save-busy');
+                    submitBtn.innerHTML = origHtml;
+                    if (res && res.success) {
+                        if (statusEl) {
+                            statusEl.textContent = (res.data && res.data.message) ? res.data.message : cpI18n('messageSent', 'Message sent! We will respond within 24 hours.');
+                            statusEl.className = 'cp-support-status is-success';
+                            statusEl.style.display = 'block';
+                        }
+                        var msgField = document.getElementById('cp-support-message');
+                        var subjField = document.getElementById('cp-support-subject');
+                        if (msgField) msgField.value = '';
+                        if (subjField) subjField.value = '';
+                    } else {
+                        if (statusEl) {
+                            statusEl.textContent = (res && res.data && res.data.message) ? res.data.message : cpI18n('sendFailed', 'Could not send message. Please try again later or use the forum.');
+                            statusEl.className = 'cp-support-status is-error';
+                            statusEl.style.display = 'block';
+                        }
+                    }
+                })
+                .catch(function() {
+                    submitBtn.removeAttribute('aria-disabled');
+                    submitBtn.classList.remove('cp-save-busy');
+                    submitBtn.innerHTML = origHtml;
+                    if (statusEl) {
+                        statusEl.textContent = cpI18n('sendFailed', 'Could not send message. Please try again later or use the forum.');
+                        statusEl.className = 'cp-support-status is-error';
+                        statusEl.style.display = 'block';
+                    }
+                });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSupportModal);
+    } else {
+        initSupportModal();
+    }
+})();
+

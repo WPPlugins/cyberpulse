@@ -488,3 +488,105 @@ add_action('wp_ajax_cybersec_run_security_test', function() {
     $total=count($results);
     wp_send_json_success(array('results'=>$results,'passed'=>$passed,'total'=>$total,'grade'=>$passed===$total?'A':($passed>=$total-1?'B':($passed>=$total-3?'C':($passed>=$total-6?'D':'F')))));
 });
+
+/**
+ * AJAX: sends a direct support message or an optional deactivation feedback
+ * note to the CyberPulse Security contact endpoint.
+ *
+ * Strictly user-initiated: only runs when an administrator clicks Send inside
+ * the support modal or the optional deactivation dialog.
+ */
+add_action('wp_ajax_cybersec_send_feedback', function () {
+    check_ajax_referer('cybersec_ajax_action', 'cybersec_ajax_nonce');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(array('message' => cybersec_translate('Access denied.')), 403);
+    }
+
+    $kind    = isset($_POST['feedback_kind']) ? sanitize_key(wp_unslash($_POST['feedback_kind'])) : 'support';
+    $name    = isset($_POST['name']) ? sanitize_text_field(wp_unslash($_POST['name'])) : '';
+    $email   = isset($_POST['email']) ? sanitize_email(wp_unslash($_POST['email'])) : '';
+    $subject = isset($_POST['subject']) ? sanitize_text_field(wp_unslash($_POST['subject'])) : '';
+    $message = isset($_POST['message']) ? sanitize_textarea_field(wp_unslash($_POST['message'])) : '';
+    $reason  = isset($_POST['reason']) ? sanitize_text_field(wp_unslash($_POST['reason'])) : '';
+    $include_diag = !empty($_POST['include_diag']);
+
+    $current_user = wp_get_current_user();
+    if ($name === '' && $current_user instanceof \WP_User && $current_user->exists()) {
+        $name = $current_user->display_name ? $current_user->display_name : $current_user->user_login;
+    }
+
+    if ($email === '' || !is_email($email)) {
+        if ($kind === 'deactivation') {
+            $admin_email = (string) get_option('admin_email');
+            $email = is_email($admin_email) ? $admin_email : 'noreply@cyberpulse-security.com';
+        } else {
+            wp_send_json_error(array('message' => cybersec_translate('Please enter a valid email address.')));
+        }
+    }
+
+    if ($kind === 'deactivation') {
+        $source_tag = 'wp-plugin-deactivation';
+        $subject    = '[Плагин WordPress • Деактивация] ' . ($reason !== '' ? $reason : 'Без указания причины');
+        $body       = "Источник: Плагин CyberPulse FREE (WordPress) — Опрос при деактивации\n"
+                    . "Причина деактивации: " . ($reason !== '' ? $reason : 'Не указана') . "\n";
+        if ($message !== '') {
+            $body .= "\nКомментарий пользователя:\n" . $message . "\n";
+        }
+    } else {
+        if (strlen(trim($message)) < 2) {
+            wp_send_json_error(array('message' => cybersec_translate('Please enter a message.')));
+        }
+        $source_tag = 'wp-plugin-support';
+        $subject    = '[Плагин WordPress • Поддержка] ' . ($subject !== '' ? $subject : 'Вопрос из админки плагина');
+        $body       = "Источник: Плагин CyberPulse FREE (WordPress) — Окно прямой поддержки\n\n"
+                    . $message . "\n";
+    }
+
+    if ($include_diag) {
+        $body .= "\n--- Техническая диагностика (с согласия пользователя) ---\n";
+        $body .= 'Плагин: CyberPulse FREE v' . (defined('CYBERSEC_VERSION') ? CYBERSEC_VERSION : '') . "\n";
+        $body .= 'WordPress: ' . get_bloginfo('version') . "\n";
+        $body .= 'PHP: ' . PHP_VERSION . "\n";
+        $body .= 'Локаль: ' . (function_exists('cybersec_get_locale') ? cybersec_get_locale() : get_locale()) . "\n";
+        $body .= 'Сайт: ' . home_url() . "\n";
+    }
+
+    $payload = wp_json_encode(array(
+        'name'     => $name !== '' ? $name : 'Администратор WordPress',
+        'email'    => $email,
+        'subject'  => $subject,
+        'source'   => $source_tag,
+        'message'  => $body,
+        'honeypot' => '',
+    ));
+
+    // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- User-initiated support/feedback submission to the developer's contact API endpoint.
+    $response = wp_remote_post('https://cyberpulse-security.com/api/send-message.php', array(
+        'timeout' => 8,
+        'headers' => array(
+            'Content-Type' => 'application/json; charset=utf-8',
+            'Origin'       => 'https://cyberpulse-security.com',
+            'User-Agent'   => 'CyberPulse Security/' . (defined('CYBERSEC_VERSION') ? CYBERSEC_VERSION : '5.9.2.3'),
+        ),
+        'body'    => $payload ? $payload : '{}',
+    ));
+
+    if (!is_wp_error($response) && (int) wp_remote_retrieve_response_code($response) === 200) {
+        wp_send_json_success(array(
+            'message' => cybersec_translate('Message sent! We will respond within 24 hours.'),
+        ));
+    }
+
+    if ($kind === 'deactivation') {
+        // Never block or delay plugin deactivation if the network call fails.
+        wp_send_json_success(array(
+            'message' => cybersec_translate('Thank you for your feedback!'),
+        ));
+    }
+
+    wp_send_json_error(array(
+        'message' => cybersec_translate('Could not send message. Please try again later or use the forum.'),
+    ));
+});
+

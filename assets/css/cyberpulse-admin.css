@@ -2013,7 +2013,8 @@ body.sw-light-mode #wpbody-content {background: transparent !important;}
  * here, because WordPress overrides it grey through
  * `.wp-core-ui .button[aria-disabled="true"]` — that override, not the button's
  * design, is what has to be beaten. */
-.cybersec-wrap button[name="cybersec_save_settings"].cp-save-busy {
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-busy,
+.cybersec-wrap #cp-support-submit.cp-save-busy {
     background: var(--sw-accent) !important;
     border-color: var(--sw-accent) !important;
     color: #06120a !important;
@@ -2029,7 +2030,8 @@ body.sw-light-mode #wpbody-content {background: transparent !important;}
  * It is a pseudo-element, so the icon and the label stay untouched while the
  * request is in flight. Drawn in currentColor, which is the dark ink set above,
  * so it stays visible on the accent green. */
-.cybersec-wrap button[name="cybersec_save_settings"].cp-save-busy::before {
+.cybersec-wrap button[name="cybersec_save_settings"].cp-save-busy::before,
+.cybersec-wrap #cp-support-submit.cp-save-busy::before {
     content: '';
     display: inline-block;
     width: 11px;
@@ -2065,7 +2067,9 @@ body.sw-light-mode #wpbody-content {background: transparent !important;}
  * which is what kept the label grey even after the busy colours were applied.
  * These selectors carry `.cybersec-wrap` + two attributes so they outrank it. */
 .cybersec-wrap button[name="cybersec_save_settings"][aria-disabled="true"],
-.cybersec-wrap button[name="cybersec_save_settings"][aria-disabled="true"].cp-save-busy {
+.cybersec-wrap button[name="cybersec_save_settings"][aria-disabled="true"].cp-save-busy,
+.cybersec-wrap #cp-support-submit[aria-disabled="true"],
+.cybersec-wrap #cp-support-submit[aria-disabled="true"].cp-save-busy {
     color: #06120a !important;
     cursor: progress;
 }
@@ -2769,6 +2773,494 @@ body.sw-light-mode .cp-unsaved-bar {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+}
+
+.cp-modal-dialog--wide {
+    max-width: 520px;
+}
+
+.cp-modal-close {
+    background: transparent;
+    border: none;
+    color: var(--sw-text-secondary);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+    transition: color 0.15s ease;
+}
+
+.cp-modal-close:hover {
+    color: var(--sw-text-bright);
+}
+
+/* ====================================================================
+   PRO EDITION SHOWCASE BLOCK (INSIDE SETTINGS CARD, ABOVE SAVE BUTTON)
+   --------------------------------------------------------------------
+   Uses the exact same native surface (--sw-card-bg-alt), border
+   (--sw-border) and shadow (--sw-shadow-sm) as every other .sw-setting-block
+   so it feels 100% native to the Settings panel — no neon outer border and
+   no floating glow.
+   ==================================================================== */
+.cybersec-wrap .cp-pro-showcase {
+    max-width: 100%;
+    padding: 0 !important;
+    background: var(--sw-card-bg-alt) !important;
+    border: 1px solid var(--sw-border) !important;
+    border-radius: var(--sw-radius) !important;
+    box-shadow: var(--sw-shadow-sm) !important;
+    overflow: hidden;
+}
+
+.cybersec-wrap .cp-pro-showcase__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 16px 18px;
+}
+
+.cybersec-wrap .cp-pro-showcase__hero-left {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    flex: 1 1 480px;
+}
+
+.cybersec-wrap .cp-pro-showcase__emblem {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--sw-radius);
+    background: var(--sw-card-bg);
+    border: 1px solid var(--sw-border-light);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cybersec-wrap .cp-pro-showcase__intro {
+    flex: 1 1 auto;
+}
+
+.cybersec-wrap .cp-pro-showcase__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+}
+
+.cybersec-wrap .cp-pro-showcase__title {
+    margin: 0 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: var(--sw-accent) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.cybersec-wrap .cp-pro-showcase__badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--sw-accent);
+    background: var(--sw-accent-light);
+    border: 1px solid var(--sw-accent-border);
+    border-radius: var(--sw-radius-sm);
+}
+
+.cybersec-wrap .cp-pro-showcase__tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--sw-text-secondary);
+    background: var(--sw-card-bg);
+    border: 1px solid var(--sw-border-light);
+    border-radius: var(--sw-radius-sm);
+}
+
+.cybersec-wrap .cp-pro-showcase__subtitle {
+    margin: 0 !important;
+    font-size: 12px !important;
+    color: var(--sw-text-secondary) !important;
+    line-height: 1.5 !important;
+    max-width: 780px;
+}
+
+.cybersec-wrap .cp-pro-showcase__cta-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.cybersec-wrap .cp-pro-showcase__btn-primary {
+    padding: 8px 16px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    border-color: var(--sw-accent-border) !important;
+    color: var(--sw-accent) !important;
+    background: var(--sw-card-bg) !important;
+    box-shadow: none !important;
+    white-space: nowrap;
+}
+
+.cybersec-wrap .cp-pro-showcase__btn-primary:hover {
+    background: var(--sw-accent-light) !important;
+    border-color: var(--sw-accent) !important;
+    color: var(--sw-accent) !important;
+}
+
+.cybersec-wrap .cp-pro-showcase__btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sw-text-secondary) !important;
+    text-decoration: none !important;
+    padding: 2px 4px;
+    transition: color 0.15s ease;
+}
+
+.cybersec-wrap .cp-pro-showcase__btn-secondary:hover {
+    color: var(--sw-accent) !important;
+    text-decoration: underline !important;
+}
+
+/* KPI Strip inside PRO Block */
+.cybersec-wrap .cp-pro-showcase__kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--sw-card-bg);
+    border-top: 1px solid var(--sw-border-light);
+    border-bottom: 1px solid var(--sw-border-light);
+}
+
+.cybersec-wrap .cp-pro-kpi {
+    padding: 11px 14px;
+    text-align: center;
+    border-right: 1px solid var(--sw-border-light);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+}
+
+.cybersec-wrap .cp-pro-kpi:last-child {
+    border-right: none;
+}
+
+.cybersec-wrap .cp-pro-kpi__num {
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--sw-text-bright);
+    line-height: 1.2;
+}
+
+.cybersec-wrap .cp-pro-kpi__label {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--sw-text-secondary);
+}
+
+/* 3 Columns of PRO Pillars */
+.cybersec-wrap .cp-pro-showcase__pillars {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    padding: 14px 18px;
+}
+
+.cybersec-wrap .cp-pro-pillar {
+    padding: 13px 15px;
+    border-radius: var(--sw-radius);
+    background: var(--sw-card-bg);
+    border: 1px solid var(--sw-border-light);
+}
+
+.cybersec-wrap .cp-pro-pillar__title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--sw-text-bright);
+    margin-bottom: 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--sw-border-light);
+}
+
+.cybersec-wrap .cp-pro-pillar__title svg {
+    color: var(--sw-accent);
+    flex-shrink: 0;
+}
+
+.cybersec-wrap .cp-pro-pillar__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cybersec-wrap .cp-pro-pillar__list li {
+    margin: 0;
+    padding-left: 14px;
+    position: relative;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--sw-text-secondary);
+}
+
+.cybersec-wrap .cp-pro-pillar__list li::before {
+    content: "•";
+    position: absolute;
+    left: 2px;
+    top: 0;
+    color: var(--sw-accent);
+    font-weight: 700;
+}
+
+.cybersec-wrap .cp-pro-pillar__list li strong {
+    color: var(--sw-text);
+    font-weight: 600;
+}
+
+.cybersec-wrap .cp-pro-showcase__bottom {
+    padding: 12px 18px 14px 18px;
+    border-top: 1px solid var(--sw-border-light);
+}
+
+.cybersec-wrap .cp-pro-showcase__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cybersec-wrap .cp-pro-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--sw-text-secondary);
+    background: var(--sw-card-bg);
+    border: 1px solid var(--sw-border-light);
+    border-radius: var(--sw-radius-sm);
+}
+
+@media (max-width: 782px) {
+    .cybersec-wrap .cp-pro-showcase__kpis {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .cybersec-wrap .cp-pro-kpi:nth-child(2) {
+        border-right: none;
+    }
+    .cybersec-wrap .cp-pro-kpi:nth-child(1),
+    .cybersec-wrap .cp-pro-kpi:nth-child(2) {
+        border-bottom: 1px solid var(--sw-border-light);
+    }
+    .cybersec-wrap .cp-pro-showcase__cta-box {
+        align-items: stretch;
+        width: 100%;
+    }
+}
+
+/* Unified Footer Dock */
+.cybersec-wrap .cp-footer-dock {
+    max-width: 100%;
+    padding: 14px 20px !important;
+    margin-top: 20px !important;
+    margin-bottom: 16px !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    border: 1px solid var(--sw-border) !important;
+    background: var(--sw-card-bg-alt) !important;
+}
+
+.cybersec-wrap .cp-footer-dock__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.cybersec-wrap .cp-footer-dock__logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--sw-radius);
+    background: var(--sw-accent-light);
+    border: 1px solid var(--sw-accent-border);
+    color: var(--sw-accent);
+    flex-shrink: 0;
+}
+
+.cybersec-wrap .cp-footer-dock__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--sw-text-bright);
+}
+
+.cybersec-wrap .cp-footer-dock__ver {
+    font-size: 11px;
+    color: var(--sw-text-secondary);
+}
+
+.cybersec-wrap .cp-footer-dock__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--sw-success);
+    background: var(--sw-success-light);
+    border: 1px solid var(--sw-success-border);
+    padding: 1px 7px;
+    border-radius: 10px;
+}
+
+.cybersec-wrap .cp-footer-dock__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sw-success);
+    display: inline-block;
+}
+
+.cybersec-wrap .cp-footer-dock__sub {
+    font-size: 11px;
+    color: var(--sw-text-secondary);
+    margin-top: 2px;
+}
+
+.cybersec-wrap .cp-footer-dock__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.cybersec-wrap .cp-footer-dock__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--sw-text-secondary);
+    text-decoration: none;
+    padding: 4px 6px;
+    transition: color 0.15s ease;
+}
+
+.cybersec-wrap .cp-footer-dock__link:hover {
+    color: var(--sw-accent);
+}
+
+/* Support Form inside Modal */
+.cp-support-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.cp-support-field {
+    margin-bottom: 10px;
+}
+
+.cp-support-field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sw-text);
+    margin-bottom: 4px;
+}
+
+.cp-support-field input[type="text"],
+.cp-support-field input[type="email"],
+.cp-support-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-family: var(--sw-font-mono);
+    background: var(--sw-input-bg);
+    color: var(--sw-text-bright);
+    border: 1px solid var(--sw-input-border);
+    border-radius: var(--sw-radius-sm);
+}
+
+.cp-support-field input:focus,
+.cp-support-field textarea:focus {
+    border-color: var(--sw-accent);
+    outline: none;
+}
+
+.cp-support-field input:-webkit-autofill,
+.cp-support-field input:-webkit-autofill:hover,
+.cp-support-field input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--sw-text-bright) !important;
+    -webkit-box-shadow: 0 0 0 1000px var(--sw-input-bg) inset !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
+.cp-support-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--sw-text-secondary);
+    cursor: pointer;
+    line-height: 1.4;
+    margin-top: 4px;
+}
+
+.cp-support-checkbox input {
+    margin-top: 2px;
+}
+
+.cp-support-status {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: var(--sw-radius-sm);
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.cp-support-status.is-success {
+    background: var(--sw-success-light);
+    border: 1px solid var(--sw-success-border);
+    color: var(--sw-success);
+}
+
+.cp-support-status.is-error {
+    background: var(--sw-danger-light);
+    border: 1px solid var(--sw-danger-border);
+    color: var(--sw-danger);
+}
+
+@media (max-width: 600px) {
+    .cp-support-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 782px) {

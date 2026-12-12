@@ -86,6 +86,7 @@ delete_option('cybersec_referer_merged');
 delete_option('cybersec_bot_options_repaired');
 delete_option('cybersec_hide_options_merged');
 delete_option('cybersec_flood_threshold_v2');
+delete_option('cybersec_flood_threshold_v3');
 delete_option('cybersec_ghost_ip_log_safe_provider');
 delete_option('cybersec_pages_normalized');
 delete_option('cybersec_permanent_version');

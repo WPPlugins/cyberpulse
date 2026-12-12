@@ -4,7 +4,7 @@ Tags: security, firewall, bot-protection, ip-blocking, brute-force
 Requires at least: 5.3
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.9.2.2
+Stable tag: 5.9.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -117,6 +117,17 @@ Yes. PRO adds 2FA authentication, geo-blocking (195 countries), DDoS protection,
 
 == Changelog ==
 
+= 5.9.2.3 =
+* 🛡️ **Smarter Proof-of-Work Unblock on 403 Page:** solving the browser proof-of-work challenge now lifts single-IP heuristic temporary blocks (rate limiting, referer velocity, datacenter browsing, UA anomaly) while keeping hard attack penalties (brute force, hidden-file probing, XSS, SQL injection, 404 scanning, permanent bans) locked. Real visitors behind VPNs or shared CGNAT addresses can now self-unblock cleanly without hitting a dead-end error.
+* 🌐 **VPN & Datacenter Browsing Refinements:** `cybersec_check_site_walk()` now issues the signed session cookie on the first legitimate browser visit, honours the post-challenge grace window, raises thresholds (8 pages without cookie / 35 with cookie in 5 minutes), and serves a proof-of-work challenge before escalating to the ban ladder.
+* ⚙️ **Safer Out-of-the-Box Defaults:**
+  * `Empty Accept-Language` is now disabled by default for new installs and weighted into the challenge band (45) rather than an immediate block (100) when enabled, preventing false blocks on payment webhooks, API callbacks, and feed integrations.
+  * Default global rate limit raised from 20 to 45 requests/minute (and auto-migrated for sites still on the 20/min default), with instant permaban escalation reserved for severe bursts (`>= 2×` limit) or repeat offenders.
+  * Default Referer velocity thresholds relaxed to realistic browsing levels (15 req/min, 30 req/5min, 10 same-page hits) so visitors opening multiple links from Telegram, messengers, or bookmarks are not blocked.
+  * Anonymous REST API `posts_per_page` cap raised from 10 to 50 (filterable via `cybersec_rest_max_per_page`) so public post grids, calendars, and query loops of 12–48 items render completely.
+* 💬 **Direct Support Modal & Unified Footer Bar:** replaced the large footer upgrade banner with a clean, cohesive status and support dock at the bottom of the control panel. Administrators can now send support requests or report false positives directly from inside the plugin.
+* 📋 **Optional Deactivation Feedback:** added a lightweight, non-blocking feedback dialog on the Plugins page with a one-click "Skip & Deactivate" option so administrators can optionally share why they are deactivating.
+
 = 5.9.2.2 =
 * 🎨 **Refined Interface & UX Polish:**
 * 🛡️ **Shield ECG Heartbeat:** two-layer SVG cardiogram where the baseline remains continuously visible while a bright pulse travels smoothly left-to-right across the trace.
@@ -142,6 +153,181 @@ Yes. PRO adds 2FA authentication, geo-blocking (195 countries), DDoS protection,
 * ✂️ **New: the built-in file editor can be turned off.** The plugin and theme PHP editors are a direct route from a hijacked administrator session to code execution, and an edit leaves no trace in the security log. The plugin now sets `DISALLOW_FILE_EDIT` (on by default) and hides both editor screens. A `DISALLOW_FILE_EDIT` already defined in `wp-config.php` is respected, and the setting can be switched off.
 * 👤 **User-Agent statistics can now be switched off.** The per-User-Agent counters behind the "User-Agent: Blocking and Statistics" table were always collected, with no way to stop them or to see that they were being written at all. They now have their own card on the Protection tab, so a site that does not use the table can stop the writes, and the panel shows the current state. The table is capped at the 1,000 most frequent entries either way.
 * ⏱️ **New: REST API rate limiting.** The batch endpoint had a limiter, but every other route was unlimited — `/wp-json/wp/v2/posts?per_page=100&offset=…` could be walked page by page to mirror an entire site, and the API was the cheaper door than the HTML pages, which were already rate-limited. Guests are now limited to 60 requests per minute and logged-in users to 300. The block editor and the mobile apps stay well inside those numbers; a mirroring script does not. Whitelisted addresses, administrators and the server are exempt, and the limiter throttles rather than bans, so a legitimate integration that briefly exceeds the limit is not locked out.
+
+= 5.9.1.9 =
+* 🤖 **Fixed: verified search engines could be blocked with 403.** A crawler sends no `Accept-Language` header, and the browser check treated that as a bot signature, so a genuine Googlebot or YandexBot could be refused. A declared crawler identity is now recognised as a legitimate client. Whether the address really belongs to that crawler is still verified against its network, so a forged User-Agent gains nothing.
+* 🗺️ **Country lookups no longer need the network.** The free build used to ask a third-party API for every country it displayed. It now ships the same bundled country table the PRO build uses (252,603 prefixes), so a visitor's address is resolved locally and is only sent to a geolocation provider when it is not in the table.
+* 🌍 **Datacenter detection now covers real hosting address space.** The plugin used to rely on a hand-written list of 256 prefixes, which recognised only 0.2% of Amazon AWS, 0% of Oracle Cloud, 0% of Cloudflare and 2.7% of Microsoft Azure addresses. It now ships a compact table built from live BGP announcements (38,353 prefixes), so a rented server is identified as one.
+* 🎯 **Fixed a wrong answer in the network lookup.** BGP prefixes nest — a /21 can contain a /24 owned by a different operator. The search could return the enclosing network instead of the specific one, and could miss an enclosing network entirely when it sat far back in the table. It now applies the same "most specific prefix wins" rule a router uses, and reads the search window in one pass (9× faster: 0.3 ms per lookup).
+* 🔄 **The Chrome version floor is derived, not hardcoded.** The old fixed value (130) silently stops matching as Chrome advances, which let scrapers advertising a newer version through while flagging fewer and fewer real browsers. The floor now follows the actual release cadence and stays correct without maintenance.
+* 🛡️ **Self-healing block table.** If the temporary-block table disappears (migration, partial restore, host move), the cached "table exists" verdict now resets instead of repeating a database error on every request.
+* 🧹 **Cleaner uninstall.** Now also removes the highest-permaban marker and the seen-version flag, so a reinstall does not inherit state that hides the first alert or the upgrade notice.
+
+= 5.9.1.8 =
+🛡️ Content-Security-Policy headers added. The browser is now told which sources it may load scripts, styles, frames and connections from, so injected code cannot pull in a resource from an attacker's host. X-Frame-Options ships with it. Off by default, and deliberately permissive for HTTPS sources so CDNs and embedded players keep working.
+
+= 5.9.1.7 =
+* 🗄️ **Temporary blocks now live in a dedicated database table** instead of one option row. Every block is its own row, so two simultaneous blocks can no longer overwrite each other — previously the loser's block simply disappeared. The upgrade copies the existing blocks into the table on the first admin visit; the option keeps being written as a mirror, so a rollback to an older build still finds every block, and if the table cannot be created the plugin falls back to the option and behaves exactly as before.
+* ⚡ **Temporary blocks:** the expired-block cleanup now takes the write mutex before reading the list. Previously it scanned first and locked only the write, so a block created in between was overwritten by the stale snapshot.
+* 🧹 **Cleanup:** removed eleven unused helper functions left over from earlier releases (old diagnostics, the pre-proof-of-work unblock-token generator, an unused UA-stats rebuilder). No behaviour change.
+
+= 5.9.1.6 =
+* ⚡ Faster sync: new or lifted temporary blocks mark the edge list as stale and schedule a sync within 30–60 seconds instead of waiting for the five-minute maintenance run.
+* 🚀 Lightweight blocks: HEAD requests, empty User-Agents and command-line scanners (`curl`, `wget`, `python-requests`, `sqlmap`, `nmap`, etc.) receive a plain `403 Forbidden` under 1 KB instead of the full branded block page.
+* ⚡ Rate limits: the absolute flood threshold is now 100 requests / 10 minutes, and datacenter addresses are limited to 30 / 10 minutes. Verified search engines, whitelisted addresses, administrators and the server itself stay exempt.
+
+= 5.9.1.5 =
+* 🔒 Security: Fake bots can no longer slip through. A crawler name in the User-Agent is no longer a free pass — known crawlers must come from their own domains and network (ASN), and spoofed search engines are rejected.
+* 🔒 Security: Login page, XML-RPC, admin pages, and the REST API are now checked early. Previously the main protection layer never saw these requests.
+* 🛡️ Data safety: Background code can no longer wipe permanent bans. Any automatic cleanup that would remove more than 25 records is refused and written to the audit log. Only an administrator can remove bans in bulk.
+* ⚡ Speed: Obvious bots no longer pay for a full WordPress load — cheap checks run first.
+* ⚡ Speed: Rate limits, flood counters, and log deduplication moved to a fast cache layer, so a busy site stops writing to the database on every page view.
+* ⚡ Speed: Heavy admin files load only where they are needed, and dashboard counters are cached.
+* 🎨 Interface: Unban and delete actions work without reloading the page — the row disappears, scroll position is kept, and results are announced politely instead of blocking alerts. Everything still works without JavaScript.
+* 🎨 Interface: The Permaban tile updates instantly after an unban and shows a real breakdown of single addresses and ranges.
+* ⚡ Rate limiting: the effective default is 20 requests per minute. Builds that stored the old 40 value are migrated to 20, because the duplicate check that used to halve it has been removed.
+
+= 5.9.1.4 =
+* 🎨 Major UI Overhaul: Completely redesigned the plugin interface to match the premium "CyberPulse" branding. Enjoy a refreshed dark theme and a fully reworked light theme with a refined color palette, polished grid backgrounds, smoother transitions, and improved overall visual stability.
+* 🔒 Security: Prevented spoofed search engine User-Agents (e.g., fake Googlebot) from accessing sensitive files like .env, config.yml, or wp-config.php.bak. Hidden file pattern checks now run before the search bot whitelist.
+* 🎨 Visual Log Analysis: Tracked page logs are now highly informative. IPs are highlighted in yellow, URLs in green, and Referers in blue for instant visual parsing.
+* 🤖 Bot Detection: Added 9 Joomla/Drupal scanner signatures (`/administrator/components/com_*`, `/plugins/editors/*`, `/sites/default/*`, `/templates/system/*`, `/modules/mod_*`, etc.) to the hidden-file scanner. Joomla-targeting bots that hit 404s on WordPress sites are now blocked at first request instead of being counted toward the 404 threshold.
+* ⚡ Reliability: Geo-location lookups now use a 5-second timeout (was 2s), so the geo-location service can respond under load without being incorrectly marked as down.
+* 🐛 Fixed: Legit bot cache is now keyed by IP + User-Agent instead of just IP. This prevents a malicious scanner from inheriting whitelist status if it uses the same IP as a legitimate crawler.
+* 🐛 Fixed: Flood attack auto-permaban now reliably triggers even if the repeat offender counter fails to increment due to DB race conditions. IPs exceeding the rate limit by 5+ requests are now instantly escalated to a permanent subnet ban.
+
+= 5.9.1.3 =
+* ⚡ Performance: Lowered the default Rate Limiting threshold from 60 to 40 requests per minute. Added a smart collapsible guide in the UI to help users choose the right value (with CGNAT and mobile carrier warnings).
+* 🛡️ Custom Static 403 Page: When .htaccess protection blocks a bot, it now displays a beautifully styled cyberpulse-403.html page instead of the hosting provider's default error page.
+* 🔧 Better UX: Replaced the "Back to Home" button with a "Refresh Page" button on the static block page, which is more useful for temporary blocks.
+* 🔒 New Free Feature: Force HTTPS 301 redirect with proxy-loop protection, full-width UI, and translations for all 10 supported languages.
+
+= 5.9.1.2 =
+* 🤖 AI bot protection is now configurable. Added two independent toggles so you control exactly what gets blocked.
+* 🧠 AI Training Bots (default ON) — blocks GPTBot, CCBot, Google-Extended, ClaudeBot, Bytespider, Amazonbot, etc. They only download your content and never show your site to users.
+* 🔍 AI Search Bots (default OFF) — blocks OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-User, Amzn-SearchBot, etc. They index your site for AI search engines. Enable this if you want the old strict behavior.
+* 🆕 Expanded signature database — added new AI bots: DuckAssistBot (DuckDuckGo), Amzn-User (Amazon), Grok-DeepSearch (xAI), QwenBot (Alibaba), DeepSeekBot, xAI-Crawler, and cohere-training-data-crawler.
+* 🛡️ New server-aware .htaccess panel: shows "Recommended: ON" on Apache/LiteSpeed with a writable file, warns clearly on nginx or read-only setups, and disables the checkbox when the feature cannot work.
+
+= 5.9.1.1 =
+* 🔒 Security: User-Agent validation rewritten — hardcoded Chrome version threshold replaced with behavioural verification (Sec-Fetch-*, Client Hints, Accept-Language). 
+* 🤖 Bot Detection: Added WebView whitelist (Instagram, Facebook, TikTok, Telegram, Snapchat, Pinterest, LinkedIn, WeChat, LINE, KakaoTalk, Viber, Twitter) to prevent false positives on mobile in-app browsers.
+* ⚡ Reliability: Temporary blocks now survive `alloptions` cache invalidation — fixes rare cases where a blocked IP was allowed again within seconds.
+
+= 5.9.1.0 =
+* 🔒 Security: AI scraper check now runs first, before the human-test window. Bots that pass the captcha once are still checked against AI signatures on every subsequent request. Admin IPs remain exempt.
+* 🔒 Security: Request flood protection now issues temporary blocks for heuristic evidence (traffic spike, datacenter IP) and reserves permanent subnet bans for repeat offenders only — reduces false positives without weakening the protection.
+* 🔒 Reliability: Server IP is now re-validated every 24 hours instead of being cached indefinitely. A hosting migration or proxy change is picked up automatically, and private/reserved addresses from reverse-proxy setups are rejected at every step.
+* ⚡ Performance: Radically optimized admin panel loading by eliminating blocking GeoIP requests, implementing smart log reading (200KB) with a 1000-row display limit to prevent UI freezing (full files are still processed during download/copy).
+* ⚡ Performance: Log writes are now **~50× faster** on busy sites, with ~5× lower memory use during rotation. Leftover `.log.1` files from older versions are cleaned up automatically.
+
+= 5.9.0.9 =
+* 🔒 Security & Feature: `.htaccess` protection is now **opt-in** (disabled by default) and managed via a new "AI Scraping Protection" settings block. The ruleset was also extended to block `.git`, `.env`, `.sql` dumps, and other sensitive files before PHP loads.
+* 🤖 Bot Detection: Unified and expanded detection logic — added 12 new AI bot signatures (Claude-User, xAI-Grok, etc.) and implemented Mac+Chrome antidetect checks to catch residential proxy bot farms. Also blocked fake GPTBot/ClaudeBot impersonation and scrapers masquerading as mobile apps (TikTokSpider, InstagramScraper).
+* 🎨 UI: Brute Force panel now displays the full history of login attempts (active and inactive) with clear limit indicators.
+
+= 5.9.0.8 =
+* 🚀 Major Performance Boost: Complete dashboard overhaul — log files are now read only once, and CSS rendering optimizations allow you to smoothly view thousands of log rows without any lag.
+* ⚡ Backend Optimization: Restored object caching for threat levels, top offenders, and UA statistics. Rate limiting is now working properly, and background tasks are safely throttled.
+* 🎨 Interactive Dashboard: All cards (KPI and Pulse) are now clickable with smooth-scroll navigation to relevant sections. Added informative tooltips and replaced confusing percentages with clear numerical differences.
+
+= 5.9.0.7 =
+* 🔒 Search engine protection: Google, Yandex, Bing, Baidu, Apple, Meta, Telegram, Twitter, and Cloudflare subnets bypass permaban
+* 🔒 Automated cleanup of search engine subnets from permanent block list
+* 🔒 Instant-pass whitelist for verified search bots
+* 🔒 Fake-UA guard: search bots with "Chrome/<digits>" in User-Agent fall back to regular checks
+* 🔒 Subnet size guard: permaban skips subnets wider than /16 (IPv4) or /32 (IPv6)
+* ⚡ Rate limiting and 404 detection skip verified search engine bots
+* ⚡ Performance: merged whitelist checks into a single compact sanity check
+* ✅ New helpers: cybersec_is_search_engine_subnet(), cybersec_purge_search_engine_subnets_from_permaban()
+* 🎨 Complete UI redesign — cleaner, more professional interface across all admin tabs
+* 🎨 New light theme "CyberPulse Daylight" — warm green palette, brand grid pattern, saturated accent, chunky shadows
+
+= 5.9.0.6 =
+* 🔒 Security: Fixed brute force protection bypass via `_wpnonce` parameter
+* 🔒 Security: Fixed privilege escalation via whitelist `note` field — admin IPs now use explicit `auto_type` marker
+* 🐛 Fixed: XSS check on AJAX human verification now reads raw request data
+* 🐛 Fixed: Chrome parsers with fixed old builds now blocked
+* ✅ Added: Extended bot UA blacklist (CVE-validators, unknown crawlers, NetAPI)
+* ⚡ Performance: Cached `cybersec_check_ai_scraper()` result within single request
+* 🧹 Cleanup: Activated `cybersec_sync_page_logs_stats()` — page counters now auto-refresh every 5 min
+
+= 5.9.0.5 =
+* ✅ Added: Extended whitelist for search engines and monitoring services
+* ✅ Added: Extended Yandex subnet list
+* ✅ Added: Extended SQL injection patterns and audit logging
+* 🔒 Security: Improved bot detection integration
+
+= 5.9.0.4 =
+* 🐛 Fixed: 403 block page styles not loading
+* ⚡ Added: pulsing glow animation on 403 page icon
+
+= 5.9.0.3 =
+* 🔒 Added: permaban check to hide_wordpress, hide_plugins_themes, rate_limiting, 404_detection, url_firewall
+* 🔒 Added: permaban check to cybersec_check_all before all blocking checks
+* ⚡ Added: static file exclusion in hide_wordpress (CSS, JS, images no longer trigger hide_wp checks)
+* 🔧 Fixed: Server IP retrieval (cybersec_get_server_ip) — proper wp_unslash + sanitize
+* 🐛 Fixed: Duplicate logging — added dedup window in cybersec_log_blocked_bot
+* 🐛 Fixed: Scanner logging spam — added deduplication for repeated identical log entries
+
+= 5.9.0.2 =
+* ⚡ Performance: Optimized cybersec_is_real_browser() — reduced from 120+ stripos() calls to 3-4 preg_match() operations (95% faster)
+* ⚡ Performance: Optimized cybersec_is_legitimate_bot() — reduced from 60+ operations to 5-10 (85% faster)
+* 🚀 Added PTR (reverse DNS) verification for legitimate bots (Googlebot, Bingbot, Yandex, etc.)
+* 🔒 Security: Added permanent block for system file access attempts (wp-config.php, .env, .git, etc.)
+
+= 5.9.0.1 =
+* 🔧 Fixed: Counter mismatch between statistics and log files (hotfix)
+* 🔧 Fixed: Statistics cache causing stale data (removed cache)
+* 🔧 Fixed: Duplicate entries in blocked/allowed logs (60-second dedup)
+* 🔧 Fixed: Tracked pages showing nested subpages (exact match only)
+* 🔧 Fixed: Internal/private IPs shown in logs
+
+= 5.9.0.0 =
+* 🔧 Fixed: Counter mismatch between statistics and log files
+* 🔧 Fixed: Statistics cache causing stale data (removed cache, count directly from files)
+* 🔧 Fixed: Duplicate entries in blocked/allowed logs
+* 🔧 Fixed: Internal/private IPs shown in logs (10.x.x.x, 172.16.x.x, 192.168.x.x, 100.64.x.x)
+* ⚡ Improved: Dashboard order (Security Score → Allowed → Blocked → Page Tracking → Event Log)
+* ⚡ Improved: Direct file counting for accurate statistics
+
+= 5.8.9.9 =
+* 🔒 Security: Fixed XSS vulnerabilities in 403 block page (replaced esc_url with esc_js for JavaScript context)
+* 🔒 Security: Added strip_tags() before htmlspecialchars() in XSS detection to prevent stored XSS attacks
+* 🔒 Security: Fixed SQL injection vulnerability in stale transients cleanup query
+* 🔒 Security: Added current_user_can('manage_options') check to cybersec_handle_simple_check()
+* 🔒 Security: Added IP validation in cybersec_ajax_human_verify() AJAX handler
+* 🔒 Security: Added sanitize_text_field() for User-Agent in track_user_agent() function
+* 🔒 Security: Fixed cookie removal logic in cybersec_remove_all_blocks()
+* ⚡ Performance: Added throttling to cybersec_cleanup_expired_temp_blocks() (5 min cooldown)
+* 🔧 Fixed: Proper variable naming in cybersec_cleanup_stale_transients() foreach loop
+* 🐛 Fixed: Potential memory issue in cybersec_fs_put_contents() with large log files
+
+= 5.8.9.8 =
+* 🔒 Security fix: Added XSS protection with input sanitization and esc_url_raw
+* 🛡️ Fixed 403 page bugs: increased token lifetime, IP validation
+* 🚀 Performance optimization: added wp_cache for settings and whitelist
+* 🔧 Fixed cron schedule error: registered cyberpulse_every_5_minutes
+* 🧹 Added directory traversal protection in log functions
+* ✅ Added nonce verification in AJAX human-verify handler
+* 🔄 Full data cleanup on IP unblock (cookies, cache, transients)
+
+= 5.8.9.7 =
+* 🚀 Performance optimization: Added Object Cache support for 15+ functions (whitelist, offenders, threat level, UA stats, and more)
+* 🛡️ Security enhancement: Removed browser header bypass in request checks, improved XSS validation for all users
+* ⚡ Improved bot detection: Expanded real browser detection with 50+ UA patterns (VK, Telegram, WhatsApp, Instagram, and more)
+* 🔧 Optimized log rotation with safe truncation to prevent file corruption
+* 🧹 Enhanced transient cleanup with lower DB load
+* 🌐 Added caching for geo-location lookups
+* 📈 Security test now validates 20+ protection features
+
+= 5.8.9 =
+* 🌍 Added translation files for 10 languages
+* 🔗 Updated PRO website link
+* 🛠️ Fixed SQL compatibility with MariaDB
+
+= 5.8.6 =
+* 🚀 Initial release with AI scraping protection, bot detection, brute force defense, and more
 
 == External Services ==
 
@@ -175,6 +361,13 @@ This plugin connects to external services to provide specific functionality.
 * Data sent: None (standard WordPress update check)
 * When: When the security score is calculated in the admin area
 * Privacy Policy: https://wordpress.org/about/privacy/
+
+**💬 Direct Support & Optional Feedback**
+* Service: https://cyberpulse-security.com/api/send-message.php
+* Purpose: Delivers direct support messages and optional deactivation feedback to the plugin developer
+* Data sent: Only the message and contact fields explicitly submitted by the administrator; technical environment details (plugin, WordPress and PHP versions, site URL) are included only when the administrator checks the opt-in box
+* When: Never automatically — only when an administrator explicitly clicks "Send Message" in the Support modal or "Send & Deactivate" in the optional deactivation dialog
+* Privacy Policy: https://cyberpulse-security.com/docs/privacy/
 
 == Source Code ==
 
