@@ -526,6 +526,20 @@ add_action('wp_ajax_cybersec_send_feedback', function () {
     }
 
     if ($kind === 'deactivation') {
+        $reason_map = array(
+            'False positive / blocked legitimate visitors or bots'     => 'Ложное срабатывание / заблокировал посетителей, ботов или мой IP (403)',
+            'Conflict with another plugin, theme, or caching'          => 'Конфликт с другим плагином, темой или кэшированием',
+            'Missing a feature or difficult to configure'              => 'Не хватает функции или сложно настроить',
+            'Temporary deactivation / troubleshooting'                 => 'Временное отключение для проверки / отладки',
+            'Switched to another security plugin'                      => 'Переход на другой плагин безопасности',
+            'Switched to another security plugin or CyberPulse PRO'    => 'Переход на другой плагин или обновление до CyberPulse PRO',
+            'Other'                                                    => 'Другая причина',
+            'Not specified'                                            => 'Без указания причины',
+        );
+        if (isset($reason_map[$reason])) {
+            $reason = $reason_map[$reason];
+        }
+
         $source_tag = 'wp-plugin-deactivation';
         $subject    = '[Плагин WordPress • Деактивация] ' . ($reason !== '' ? $reason : 'Без указания причины');
         $body       = "Источник: Плагин CyberPulse FREE (WordPress) — Опрос при деактивации\n"
@@ -567,7 +581,7 @@ add_action('wp_ajax_cybersec_send_feedback', function () {
         'headers' => array(
             'Content-Type' => 'application/json; charset=utf-8',
             'Origin'       => 'https://cyberpulse-security.com',
-            'User-Agent'   => 'CyberPulse Security/' . (defined('CYBERSEC_VERSION') ? CYBERSEC_VERSION : '5.9.2.3'),
+            'User-Agent'   => 'CyberPulse Security/' . (defined('CYBERSEC_VERSION') ? CYBERSEC_VERSION : '5.9.2.4'),
         ),
         'body'    => $payload ? $payload : '{}',
     ));
@@ -590,3 +604,164 @@ add_action('wp_ajax_cybersec_send_feedback', function () {
     ));
 });
 
+/**
+ * AJAX: exports the current FREE plugin configuration and custom whitelist as JSON.
+ */
+add_action('wp_ajax_cybersec_export_settings', function () {
+    check_ajax_referer('cybersec_ajax_action', 'cybersec_ajax_nonce');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(array('message' => cybersec_translate('Access denied.')), 403);
+    }
+
+    $bundle = array(
+        'plugin'        => 'cyberpulse',
+        'version'       => defined('CYBERSEC_VERSION') ? CYBERSEC_VERSION : '5.9.2.4',
+        'exported_at'   => gmdate('c'),
+        'settings'      => get_option(CYBERSEC_SETTINGS_OPTION, array()),
+        'bot_options'   => get_option(CYBERSEC_BOT_OPTIONS, array()),
+        'whitelist'     => get_option(CYBERSEC_WHITELIST_OPTION, array()),
+        'tracked_pages' => get_option(CYBERSEC_PAGES_OPTION, array()),
+    );
+
+    wp_send_json_success(array(
+        'filename' => 'cyberpulse-settings-' . gmdate('Y-m-d') . '.json',
+        'payload'  => wp_json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+    ));
+});
+
+/**
+ * AJAX: imports a JSON configuration bundle exported from CyberPulse.
+ */
+add_action('wp_ajax_cybersec_import_settings', function () {
+    check_ajax_referer('cybersec_ajax_action', 'cybersec_ajax_nonce');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(array('message' => cybersec_translate('Access denied.')), 403);
+    }
+
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON payload is decoded and validated field by field below.
+    $raw = isset($_POST['payload']) ? trim((string) wp_unslash($_POST['payload'])) : '';
+    if ($raw === '') {
+        wp_send_json_error(array('message' => cybersec_translate('Please select or paste a valid JSON settings file.')));
+    }
+
+    $data = json_decode($raw, true);
+    if (!is_array($data) || empty($data['settings']) || !is_array($data['settings'])) {
+        wp_send_json_error(array('message' => cybersec_translate('Invalid settings file format.')));
+    }
+
+    $defaults = cybersec_get_settings();
+    $clean_settings = array();
+    foreach ($defaults as $k => $default_val) {
+        if (array_key_exists($k, $data['settings'])) {
+            $val = $data['settings'][$k];
+            if (is_int($default_val)) {
+                $clean_settings[$k] = (int) $val;
+            } else {
+                $clean_settings[$k] = is_scalar($val) ? sanitize_textarea_field((string) $val) : $default_val;
+            }
+        }
+    }
+
+    if (!isset($clean_settings['force_secure_cookies']) || !cybersec_site_is_https()) {
+        $clean_settings['force_secure_cookies'] = 0;
+        $clean_settings['force_https']          = 0;
+    }
+
+    $existing = get_option(CYBERSEC_SETTINGS_OPTION, array());
+    $existing = is_array($existing) ? $existing : array();
+    update_option(CYBERSEC_SETTINGS_OPTION, array_merge($existing, $clean_settings));
+
+    if (!empty($data['bot_options']) && is_array($data['bot_options'])) {
+        $bot_defaults = cybersec_get_default_bot_options();
+        $clean_bot    = array();
+        foreach ($bot_defaults as $bk => $bdef) {
+            $clean_bot[$bk] = !empty($data['bot_options'][$bk]) ? 1 : 0;
+        }
+        update_option(CYBERSEC_BOT_OPTIONS, $clean_bot);
+    }
+
+    if (isset($data['whitelist']) && is_array($data['whitelist'])) {
+        $clean_wl = array();
+        foreach ($data['whitelist'] as $item) {
+            if (!is_array($item) || empty($item['type']) || empty($item['value'])) {
+                continue;
+            }
+            $clean_wl[] = array(
+                'type'  => sanitize_key((string) $item['type']),
+                'value' => sanitize_text_field((string) $item['value']),
+                'note'  => isset($item['note']) ? sanitize_text_field((string) $item['note']) : '',
+            );
+        }
+        update_option(CYBERSEC_WHITELIST_OPTION, $clean_wl);
+        if (function_exists('cybersec_clear_cache_whitelist')) {
+            cybersec_clear_cache_whitelist();
+        }
+    }
+
+    wp_cache_delete('cybersec_settings', 'cybersec');
+
+    if (function_exists('cybersec_audit_log')) {
+        cybersec_audit_log('SETTINGS_IMPORTED', 'Configuration imported from JSON');
+    }
+
+    wp_send_json_success(array(
+        'message' => cybersec_translate('Settings imported successfully. Reloading...'),
+    ));
+});
+
+/**
+ * AJAX: applies a protection profile without reloading the Settings tab.
+ *
+ * The profile buttons used to submit their own form and reload the whole admin
+ * screen, which made the applied change look like nothing happened (especially
+ * when the page came back on the Dashboard tab). The client now posts here and
+ * shows a confirmation toast.
+ */
+add_action('wp_ajax_cyberpulse_apply_profile', function () {
+    check_ajax_referer('cybersec_ajax_action', 'cybersec_ajax_nonce');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(array('message' => cybersec_translate('Access denied.')), 403);
+    }
+
+    // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified above
+    $level = isset($_POST['level']) ? sanitize_key(wp_unslash($_POST['level'])) : '';
+
+    $defs = cybersec_profiles_definitions();
+    if ($level === '' || !isset($defs[$level])) {
+        wp_send_json_error(array('message' => cybersec_translate('Unknown profile.')));
+    }
+
+    if (!cybersec_profiles_apply($level)) {
+        wp_send_json_error(array('message' => cybersec_translate('The profile could not be applied.')));
+    }
+
+    $label = isset($defs[$level]['label']) ? (string) $defs[$level]['label'] : $level;
+
+    $current_settings = cybersec_get_settings();
+    $profile_settings = array();
+    foreach ($defs[$level]['settings'] as $key => $fallback) {
+        $profile_settings[$key] = array_key_exists($key, $current_settings) ? $current_settings[$key] : $fallback;
+    }
+
+    $current_bot = cybersec_get_bot_options();
+    $profile_bot = array();
+    foreach ($defs[$level]['bot'] as $key => $fallback) {
+        $profile_bot[$key] = array_key_exists($key, $current_bot) ? $current_bot[$key] : $fallback;
+    }
+
+    wp_send_json_success(array(
+        'level'           => $level,
+        'label'           => $label,
+        // translators: %s: profile name
+        'message'         => sprintf(cybersec_translate('Profile applied: %s'), $label),
+        'summary'         => cybersec_settings_protection_summary(),
+        'recommendations' => cybersec_settings_recommendations(),
+        // Values the form fields should now display, so the applied profile is
+        // visible in the settings cards instead of only in the database.
+        'settings'        => $profile_settings,
+        'bot_options'     => $profile_bot,
+    ));
+});

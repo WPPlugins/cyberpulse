@@ -63,6 +63,15 @@ function cybersec_enqueue_admin_assets($hook) {
         true
     );
 
+    $settings_ui_ver = filemtime(plugin_dir_path(__FILE__) . 'assets/js/cyberpulse-settings-ui.js');
+    wp_enqueue_script(
+        'cyberpulse-settings-ui',
+        plugins_url('assets/js/cyberpulse-settings-ui.js', __FILE__),
+        array('cyberpulse-admin'),
+        $settings_ui_ver !== false ? (string) $settings_ui_ver : CYBERSEC_VERSION,
+        true
+    );
+
     wp_localize_script('cyberpulse-admin', 'cybersecAdmin', array(
         'ajaxurl' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('cybersec_ajax_action'),
@@ -80,6 +89,9 @@ function cybersec_enqueue_admin_assets($hook) {
             'confirmClearAllBots' => cybersec_translate('Clear ALL bot logs?'),
             'confirmClearAllPages' => cybersec_translate('Clear ALL page logs?'),
             'confirmClearAudit' => cybersec_translate('Clear event log?'),
+            'profileApplied' => cybersec_translate('Profile applied.'),
+            'profileFailed' => cybersec_translate('The profile could not be applied.'),
+            'summaryPercentLabel' => cybersec_translate('%d%% of protections are enabled'),
             // Save-button states. Without these the button would show English
             // text inside an otherwise translated panel.
             'saving' => cybersec_translate('Saving…'),
@@ -196,12 +208,12 @@ add_action('admin_footer-plugins.php', function () {
             </div>
             <p class="cp-deact-desc"><?php echo esc_html(cybersec_translate('If you have a moment, please let us know why you are deactivating CyberPulse. Your feedback helps us fix false positives and improve the plugin:')); ?></p>
             <div class="cp-deact-reasons">
-                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="False positive / blocked legitimate visitors or bots"> <span><?php echo esc_html(cybersec_translate('Blocked legitimate visitors, search bots, or my own IP (403)')); ?></span></label>
-                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Conflict with another plugin, theme, or caching"> <span><?php echo esc_html(cybersec_translate('Conflict with another plugin, theme, or caching')); ?></span></label>
-                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Missing a feature or difficult to configure"> <span><?php echo esc_html(cybersec_translate('Missing a needed feature or difficult to configure')); ?></span></label>
-                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Temporary deactivation / troubleshooting" checked> <span><?php echo esc_html(cybersec_translate('Temporary deactivation for testing / troubleshooting')); ?></span></label>
-                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Switched to another security plugin or CyberPulse PRO"> <span><?php echo esc_html(cybersec_translate('Switched to another plugin or upgrading to CyberPulse PRO')); ?></span></label>
-                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Other"> <span><?php echo esc_html(cybersec_translate('Other reason')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Ложное срабатывание / заблокировал посетителей, ботов или мой IP (403)"> <span><?php echo esc_html(cybersec_translate('Blocked legitimate visitors, search bots, or my own IP (403)')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Конфликт с другим плагином, темой или кэшированием"> <span><?php echo esc_html(cybersec_translate('Conflict with another plugin, theme, or caching')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Не хватает функции или сложно настроить"> <span><?php echo esc_html(cybersec_translate('Missing a needed feature or difficult to configure')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Временное отключение для проверки / отладки" checked> <span><?php echo esc_html(cybersec_translate('Temporary deactivation for testing / troubleshooting')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Переход на другой плагин или обновление до CyberPulse PRO"> <span><?php echo esc_html(cybersec_translate('Switched to another plugin or upgrading to CyberPulse PRO')); ?></span></label>
+                <label class="cp-deact-reason"><input type="radio" name="cp_deact_reason" value="Другая причина"> <span><?php echo esc_html(cybersec_translate('Other reason')); ?></span></label>
             </div>
             <textarea class="cp-deact-textarea" id="cp-deact-details" placeholder="<?php echo esc_attr(cybersec_translate('Optional: tell us what went wrong or how we can help...')); ?>"></textarea>
             <label class="cp-deact-diag">
@@ -248,7 +260,7 @@ add_action('admin_footer-plugins.php', function () {
                 if (submitBtn.getAttribute('aria-disabled') === 'true') return;
                 submitBtn.setAttribute('aria-disabled', 'true');
                 var checked = document.querySelector('input[name="cp_deact_reason"]:checked');
-                var reason = checked ? checked.value : 'Not specified';
+                var reason = checked ? checked.value : 'Без указания причины';
                 var details = (document.getElementById('cp-deact-details') || {}).value || '';
                 var diag = (document.getElementById('cp-deact-diag') || {}).checked ? '1' : '';
 
@@ -455,6 +467,8 @@ function cybersec_admin_page(){
             'ai_search_block_enabled'   => isset($_POST['cybersec_ai_search_block_enabled']) ? 1 : 0,
             'force_https' => isset($_POST['cybersec_force_https']) ? 1 : 0,
             'enable_csp_headers' => isset($_POST['cybersec_enable_csp_headers']) ? 1 : 0,
+            'csp_report_only' => isset($_POST['cybersec_csp_report_only']) ? 1 : 0,
+            'brute_banned_usernames' => sanitize_textarea_field(wp_unslash($_POST['cybersec_brute_banned_usernames'] ?? '')),
             /*
              * Browser-hardening headers. Each has its own switch so an
              * administrator can enable one without the others; the .htaccess
@@ -2384,8 +2398,99 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
     <!-- ========== 6. SETTINGS TAB ========== -->
 <div id="tab-settings" role="tabpanel" aria-labelledby="cp-tab-settings" class="sw-tab" style="display:<?php echo $active_tab==='settings'?'block':'none';?>;">
 
+    <?php
+    // UX Strip for Settings (Summary, Profiles, Recommendations)
+    $cp_summary     = function_exists('cybersec_settings_protection_summary') ? cybersec_settings_protection_summary() : null;
+    $cp_reco        = function_exists('cybersec_settings_recommendations') ? cybersec_settings_recommendations() : array();
+    $cp_profiles    = function_exists('cybersec_profiles_definitions') ? cybersec_profiles_definitions() : array();
+    $cp_cur_profile = function_exists('cybersec_profiles_current') ? cybersec_profiles_current() : '';
+
+    // Nav sections
+    $cp_settings_sections = array(
+        'main' => array('label' => cybersec_translate('Main Settings'), 'children' => array()),
+        'email' => array('label' => cybersec_translate('Email Notifications'), 'children' => array()),
+        'referer' => array('label' => cybersec_translate('Referer Check'), 'children' => array()),
+        'hardening' => array('label' => cybersec_translate('Hide WordPress'), 'children' => array()),
+        'login' => array('label' => cybersec_translate('Login Protection'), 'children' => array()),
+        'scanner' => array('label' => cybersec_translate('Scanner Detection'), 'children' => array()),
+        'flood' => array('label' => cybersec_translate('Flood and DDoS Protection'), 'children' => array()),
+        'ai' => array('label' => cybersec_translate('AI Scraping Protection'), 'children' => array()),
+        'bot' => array('label' => cybersec_translate('Bot Detection'), 'children' => array()),
+        'backup' => array('label' => cybersec_translate('Export / Import'), 'children' => array()),
+    );
+    ?>
+
+    <div class="cp-ux-strip">
+        <div class="cp-ux-strip__row">
+            <?php if (is_array($cp_summary)): ?>
+                <div class="cp-ux-summary" data-cp-summary>
+                    <span class="cp-ux-summary__label"><?php echo esc_html(cybersec_translate('Protections enabled')); ?></span>
+                    <strong class="cp-ux-summary__count"><?php echo (int) $cp_summary['enabled']; ?><span class="cp-ux-summary__total">/<?php echo (int) $cp_summary['total']; ?></span></strong>
+                    <span class="cp-ux-summary__bar" role="img" aria-label="<?php echo esc_attr(sprintf(cybersec_translate('%d%% of protections are enabled'), (int) $cp_summary['percent'])); ?>">
+                        <span class="cp-ux-summary__fill" style="width:<?php echo (int) $cp_summary['percent']; ?>%;"></span>
+                    </span>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($cp_profiles)): ?>
+                <div class="cp-ux-profiles" role="group" aria-label="<?php echo esc_attr(cybersec_translate('Protection profiles')); ?>">
+                    <span class="cp-ux-profiles__label"><?php echo esc_html(cybersec_translate('Protection profile')); ?></span>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=cyber-security')); ?>" class="cp-ux-profiles__form">
+                        <?php wp_nonce_field('cyberpulse_profile_apply', 'cyberpulse_profile_nonce'); ?>
+                        <?php foreach ($cp_profiles as $cp_slug => $cp_profile): ?>
+                            <button type="submit" name="cyberpulse_profile_action" value="apply_<?php echo esc_attr($cp_slug); ?>" class="cp-ux-profiles__btn<?php echo $cp_cur_profile === $cp_slug ? ' is-current' : ''; ?>" title="<?php echo esc_attr($cp_profile['description']); ?>">
+                                <?php echo esc_html($cp_profile['label']); ?>
+                            </button>
+                        <?php endforeach; ?>
+                    </form>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <?php if (!empty($cp_reco)): ?>
+            <div class="cp-ux-reco" id="cp-ux-reco">
+                <div class="cp-ux-reco__summary">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><?php printf(esc_html(cybersec_translate('%d recommendations to improve protection')), count($cp_reco)); ?>
+                </div>
+                <ul class="cp-ux-reco__list">
+                    <?php foreach ($cp_reco as $cp_item): ?>
+                        <li class="cp-ux-reco__item">
+                            <?php if ($cp_item['anchor'] !== ''): ?>
+                                <a href="#<?php echo esc_attr($cp_item['anchor']); ?>" class="cp-ux-reco__link" data-cp-sec="<?php echo esc_attr(preg_replace('/^cp-sec-/', '', $cp_item['anchor'])); ?>"><?php echo esc_html($cp_item['label']); ?></a>
+                            <?php else: ?>
+                                <span class="cp-ux-reco__text"><?php echo esc_html($cp_item['label']); ?></span>
+                            <?php endif; ?>
+                            <span class="cp-ux-reco__weight" title="<?php echo esc_attr(cybersec_translate('Effect on the security score')); ?>">−<?php echo (int) $cp_item['penalty']; ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <div class="cp-settings-bar">
+        <div class="cp-settings-bar__head">
+            <span class="cp-settings-bar__title"><?php echo esc_html(cybersec_translate('Settings sections')); ?></span>
+            <button type="button" class="cp-settings-bar__toggle" id="cp-settings-bar-toggle" aria-expanded="false" aria-controls="cp-settings-bar-nav"><?php echo esc_html(cybersec_translate('All sections')); ?></button>
+        </div>
+        <nav class="cp-settings-bar__nav" id="cp-settings-bar-nav" aria-label="<?php echo esc_attr(cybersec_translate('Settings sections')); ?>">
+            <?php $cp_first = true; foreach ($cp_settings_sections as $cp_slug => $cp_section): ?>
+                <div class="cp-settings-bar__group<?php echo !empty($cp_section['children']) ? ' has-children' : ''; ?>">
+                    <a href="#cp-sec-<?php echo esc_attr($cp_slug); ?>" class="cp-settings-bar__link<?php echo $cp_first ? ' is-active' : ''; ?>" data-cp-sec="<?php echo esc_attr($cp_slug); ?>"><?php echo esc_html($cp_section['label']); ?></a>
+                    <?php if (!empty($cp_section['children'])): ?>
+                        <div class="cp-settings-bar__kids">
+                            <?php foreach ($cp_section['children'] as $cp_child => $cp_child_label): ?>
+                                <a href="#cp-sec-<?php echo esc_attr($cp_child); ?>" class="cp-settings-bar__kid" data-cp-sec="<?php echo esc_attr($cp_child); ?>"><?php echo esc_html($cp_child_label); ?></a>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php $cp_first = false; endforeach; ?>
+        </nav>
+    </div>
+
     <div class="card" id="sw-settings-card" style="max-width:100%;padding:20px 24px;margin-bottom:16px;">
-        <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><?php echo esc_html(cybersec_translate('Main Settings')); ?></h2>
+        <h2 id="cp-sec-main"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><?php echo esc_html(cybersec_translate('Main Settings')); ?></h2>
                 <div style="display:flex;justify-content:flex-end;margin:-6px 0 12px 0;">
     <button type="submit" form="cybersec-main-settings-form" name="cybersec_save_settings" class="button button-primary ">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><?php echo esc_html(cybersec_translate('Save Settings')); ?>
@@ -2423,7 +2528,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
         <!-- Email Notifications -->
     <!-- ========== 6.2 EMAIL NOTIFICATIONS ========== -->
-        <div class="sw-setting-block">
+        <div class="sw-setting-block" id="cp-sec-email">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
                 <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><?php echo esc_html(cybersec_translate('Email Notifications')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Manage all plugin email notifications. Emails are sent to')); ?> <strong><?php echo esc_html(cybersec_get_blocked_email()); ?></strong>.</p>
@@ -2455,7 +2560,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
         <!-- Referer Check -->
     <!-- ========== 6.3 REFERER CHECK ========== -->
-        <div class="sw-setting-block">
+        <div class="sw-setting-block" id="cp-sec-referer">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
                 <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><?php echo esc_html(cybersec_translate('Referer Check')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Rate-limits visitors who request pages without a Referer: too many requests or repeated hits on the same page lead to a block. Normal navigation inside the site carries a Referer and is not counted. Protects against parsing and scraping.')); ?> <strong><?php echo esc_html(cybersec_translate('Note:')); ?></strong> <?php echo esc_html(cybersec_translate('works on every page except the home page.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: enabled, moderate mode.')); ?></strong></p>
@@ -2479,7 +2584,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
         <!-- Hide WordPress -->
     <!-- ========== 6.4 HIDE WORDPRESS / HARDENING ========== -->
-<div class="sw-setting-block" style="margin-top:16px;">
+<div class="sw-setting-block" id="cp-sec-hardening" style="margin-top:16px;">
     <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
         <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><?php echo esc_html(cybersec_translate('Hide WordPress')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Comprehensive protection against CMS detection and vulnerability scanning. Hides system files, WordPress version, login error details, protects REST API, and disables dangerous XML-RPC functions.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: all enabled.')); ?></strong></p>
@@ -2511,6 +2616,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                 <p><?php echo esc_html(cybersec_translate('Sends')); ?> <code>Content-Security-Policy</code> <?php echo esc_html(cybersec_translate('and')); ?> <code>X-Frame-Options</code> <?php echo esc_html(cybersec_translate('headers. The browser will only load scripts, styles, frames and connections from sources the policy allows, so injected code cannot pull in a resource from an attacker\'s host.')); ?></p>
                 <p style="color:var(--sw-text-secondary);font-size:11px;line-height:1.5;"><?php echo esc_html(cybersec_translate('The policy allows any HTTPS source for scripts, styles, images and frames, so a CDN or an embedded player keeps working. If a plugin stops loading a resource after enabling this, switch it back off.')); ?></p>
                 <label style="margin-top:8px;display:block;"><input type="checkbox" name="cybersec_enable_csp_headers" value="1" <?php checked(!empty($st['enable_csp_headers']), true); ?>> <?php echo esc_html(cybersec_translate('Enable CSP headers')); ?></label>
+                <label style="margin-top:6px;display:block;font-size:11px;"><input type="checkbox" name="cybersec_csp_report_only" value="1" <?php checked(!empty($st['csp_report_only']), true); ?>> <?php echo esc_html(cybersec_translate('Report-Only mode (test policy without blocking resources)')); ?></label>
 
                 <?php
                 /*
@@ -2600,20 +2706,26 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
         <!-- Login Protection -->
     <!-- ========== 6.5 LOGIN PROTECTION ========== -->
-<div class="sw-setting-block">
+<div class="sw-setting-block" id="cp-sec-login">
     <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
         <strong style="color:var(--sw-accent);"><span class="sw-icon-text"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><line x1="12" y1="14" x2="12" y2="18"/></svg><?php echo esc_html(cybersec_translate('Login Protection')); ?></span></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Comprehensive login page protection: brute force protection.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: enabled.')); ?></strong></p>
 
         <div class="sw-settings-grid" style="margin-top:10px;">
-            <div class="sw-settings-card"><h4><?php echo esc_html(cybersec_translate('Brute Force Protection')); ?> <span class="sw-status <?php echo $st['brute_enabled'] ? 'sw-status-active' : 'sw-status-inactive'; ?>"><?php echo $st['brute_enabled'] ? esc_html(cybersec_translate('Enabled')) : esc_html(cybersec_translate('Disabled')); ?></span></h4><p><?php echo esc_html(cybersec_translate('Protects wp-login.php, xmlrpc.php and /wp-admin/ from password guessing. After the limit, a single IP gets a temporary block; when 3 or more addresses of the same /24 send credentials, the subnet is banned permanently.')); ?></p><label style="margin-top:8px;display:block;"><input type="checkbox" name="cybersec_brute_enabled" value="1" <?php checked($st['brute_enabled'],1);?>> <?php echo esc_html(cybersec_translate('Enable brute force protection')); ?></label><div style="margin-top:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span><?php echo esc_html(cybersec_translate('Maximum')); ?></span><input type="number" name="cybersec_brute_max" value="<?php echo (int)$st['brute_max_attempts'];?>" min="1" max="100" style="width:70px;"><span><?php echo esc_html(cybersec_translate('attempts in')); ?></span><input type="number" name="cybersec_brute_window" value="<?php echo (int)$st['brute_window_minutes'];?>" min="1" max="1440" style="width:70px;"><span><?php echo esc_html(cybersec_translate('minutes')); ?></span></div><p style="font-size:11px;color:var(--sw-text-secondary);margin-top:6px;"><strong><?php echo esc_html(cybersec_translate('Recommended:')); ?></strong> 5 <?php echo esc_html(cybersec_translate('attempts in 15 minutes.')); ?></p></div>
+            <div class="sw-settings-card"><h4><?php echo esc_html(cybersec_translate('Brute Force Protection')); ?> <span class="sw-status <?php echo $st['brute_enabled'] ? 'sw-status-active' : 'sw-status-inactive'; ?>"><?php echo $st['brute_enabled'] ? esc_html(cybersec_translate('Enabled')) : esc_html(cybersec_translate('Disabled')); ?></span></h4><p><?php echo esc_html(cybersec_translate('Protects wp-login.php, xmlrpc.php and /wp-admin/ from password guessing. After the limit, a single IP gets a temporary block; when 3 or more addresses of the same /24 send credentials, the subnet is banned permanently.')); ?></p><label style="margin-top:8px;display:block;"><input type="checkbox" name="cybersec_brute_enabled" value="1" <?php checked($st['brute_enabled'],1);?>> <?php echo esc_html(cybersec_translate('Enable brute force protection')); ?></label><div style="margin-top:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span><?php echo esc_html(cybersec_translate('Maximum')); ?></span><input type="number" name="cybersec_brute_max" value="<?php echo (int)$st['brute_max_attempts'];?>" min="1" max="100" style="width:70px;"><span><?php echo esc_html(cybersec_translate('attempts in')); ?></span><input type="number" name="cybersec_brute_window" value="<?php echo (int)$st['brute_window_minutes'];?>" min="1" max="1440" style="width:70px;"><span><?php echo esc_html(cybersec_translate('minutes')); ?></span></div><p style="font-size:11px;color:var(--sw-text-secondary);margin-top:6px;"><strong><?php echo esc_html(cybersec_translate('Recommended:')); ?></strong> 5 <?php echo esc_html(cybersec_translate('attempts in 15 minutes.')); ?></p>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--sw-border-light);">
+                <label style="display:block;font-weight:600;font-size:11.5px;margin-bottom:4px;"><?php echo esc_html(cybersec_translate('Banned Usernames (instant block on 1st attempt)')); ?></label>
+                <input type="text" name="cybersec_brute_banned_usernames" value="<?php echo esc_attr($st['brute_banned_usernames'] ?? ''); ?>" placeholder="admin, root, test, administrator" style="width:100%;max-width:420px;font-family:var(--sw-font-mono);font-size:11px;">
+                <p style="font-size:10.5px;color:var(--sw-text-secondary);margin:4px 0 0 0;"><?php echo esc_html(cybersec_translate('Comma-separated logins that trigger an immediate block. Real WordPress accounts that exist on this site are never blocked by this rule.')); ?></p>
+            </div>
+            </div>
         </div>
     </div>
 </div>
 
         <!-- Scanning and API Protection -->
     <!-- ========== 6.6 SCANNER DETECTION / URL FIREWALL ========== -->
-        <div class="sw-setting-block">
+        <div class="sw-setting-block" id="cp-sec-scanner">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
                 <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><?php echo esc_html(cybersec_translate('Scanner Detection and URL Firewall')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Catches vulnerability scanners by bursts of 404 errors and closes chosen paths manually. Rate limiting is configured in the block below.')); ?></p>
@@ -2624,7 +2736,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
 
         <!-- Flood and DDoS Protection -->
     <!-- ========== 6.7 FLOOD / DDOS ========== -->
-        <div class="sw-setting-block">
+        <div class="sw-setting-block" id="cp-sec-flood">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
                 <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><?php echo esc_html(cybersec_translate('Flood and DDoS Protection')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Two levels in the free version: Basic — per-IP request rate limiting; Anti-Slowloris — automatic blocking of slow connections. Enhanced DDoS protection is available in PRO.')); ?></p>
@@ -2669,7 +2781,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
         
         <!-- AI Scraping & .htaccess Protection -->
     <!-- ========== 6.8 AI SCRAPING PROTECTION ========== -->
-        <div class="sw-setting-block">
+        <div class="sw-setting-block" id="cp-sec-ai">
             <div class="sw-settings-grid" style="grid-template-columns: 1fr; margin-top: 0;">
                 <div class="sw-settings-card">
                     <h4 style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
@@ -2785,7 +2897,7 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
         </div>
 
         <!-- Bot Detection -->
-        <div class="sw-setting-block">
+        <div class="sw-setting-block" id="cp-sec-bot">
             <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
                 <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><?php echo esc_html(cybersec_translate('Bot Detection')); ?></strong>
                 <p style="margin:6px 0 0 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Fine-tune automatic request detection parameters.')); ?> <strong><?php echo esc_html(cybersec_translate('Disable only if you are sure of the consequences.')); ?></strong> <?php echo esc_html(cybersec_translate('Each parameter blocks a specific type of suspicious activity.')); ?> <strong><?php echo esc_html(cybersec_translate('Recommended: all')); ?> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polyline points="20 6 9 17 4 12"/></svg><?php echo esc_html(cybersec_translate('checks enabled')); ?>, <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>— <?php echo esc_html(cybersec_translate('as needed.')); ?></strong></p>
@@ -2866,6 +2978,89 @@ $ua_count    = !empty($ua_stats) ? count($ua_stats) : 0;
                 </div>
             </div>
         </div>
+
+        <!-- ========== 6.11 EXPORT / IMPORT SETTINGS (JSON) ========== -->
+        <div class="sw-setting-block" id="cp-sec-backup" style="margin-top:16px;">
+            <div style="background:var(--sw-card-bg-alt);border:2px solid var(--sw-border);border-radius:var(--sw-radius);padding:14px 16px;">
+                <strong style="color:var(--sw-accent);"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> <?php echo esc_html(cybersec_translate('Export & Import Configuration (JSON)')); ?></strong>
+                <p style="margin:6px 0 12px 0;font-size:12px;color:var(--sw-text-secondary);line-height:1.5;"><?php echo esc_html(cybersec_translate('Download a backup of your current settings, bot detection switches, and manual whitelist, or restore them on another site in one click.')); ?></p>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" class="button" id="cp-export-settings-btn"><?php echo esc_html(cybersec_translate('Export Settings (JSON)')); ?></button>
+                    <label class="button" style="margin:0;cursor:pointer;">
+                        <?php echo esc_html(cybersec_translate('Import from JSON file...')); ?>
+                        <input type="file" id="cp-import-settings-file" accept=".json,application/json" style="display:none;">
+                    </label>
+                    <span id="cp-backup-status" style="font-size:11.5px;display:none;"></span>
+                </div>
+            </div>
+        </div>
+        <script>
+        (function(){
+            var expBtn = document.getElementById('cp-export-settings-btn');
+            var impInp = document.getElementById('cp-import-settings-file');
+            var status = document.getElementById('cp-backup-status');
+            var nonce  = (window.cybersecAdmin && window.cybersecAdmin.nonce) ? window.cybersecAdmin.nonce : '';
+            var url    = (window.cybersecAdmin && window.cybersecAdmin.ajaxurl) ? window.cybersecAdmin.ajaxurl : window.ajaxurl;
+
+            function showMsg(txt, err) {
+                if (!status) return;
+                status.textContent = txt;
+                status.style.color = err ? 'var(--sw-danger)' : 'var(--sw-accent)';
+                status.style.display = 'inline';
+            }
+
+            if (expBtn) {
+                expBtn.addEventListener('click', function() {
+                    var fd = new FormData();
+                    fd.append('action', 'cybersec_export_settings');
+                    fd.append('cybersec_ajax_nonce', nonce);
+                    fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' })
+                        .then(function(r) { return r.json(); })
+                        .then(function(res) {
+                            if (res && res.success && res.data && res.data.payload) {
+                                var blob = new Blob([res.data.payload], { type: 'application/json' });
+                                var a = document.createElement('a');
+                                a.href = URL.createObjectURL(blob);
+                                a.download = res.data.filename || 'cyberpulse-settings.json';
+                                document.body.appendChild(a);
+                                a.click();
+                                document.body.removeChild(a);
+                            } else {
+                                showMsg((res && res.data && res.data.message) || 'Error', true);
+                            }
+                        });
+                });
+            }
+
+            if (impInp) {
+                impInp.addEventListener('change', function() {
+                    var file = impInp.files && impInp.files[0];
+                    if (!file) return;
+                    var reader = new FileReader();
+                    reader.onload = function(e) {
+                        var fd = new FormData();
+                        fd.append('action', 'cybersec_import_settings');
+                        fd.append('cybersec_ajax_nonce', nonce);
+                        fd.append('payload', e.target.result || '');
+                        fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' })
+                            .then(function(r) { return r.json(); })
+                            .then(function(res) {
+                                if (res && res.success) {
+                                    showMsg(res.data.message || 'Imported', false);
+                                    setTimeout(function() {
+                                        window.location.hash = 'cp-sec-backup';
+                                        window.location.reload();
+                                    }, 900);
+                                } else {
+                                    showMsg((res && res.data && res.data.message) || 'Error', true);
+                                }
+                            });
+                    };
+                    reader.readAsText(file);
+                });
+            }
+        })();
+        </script>
 
         <!-- ========== 6.10 CYBERPULSE PRO EDITION SHOWCASE ========== -->
         <div class="sw-setting-block" style="margin-top:16px;">

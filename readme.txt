@@ -4,7 +4,7 @@ Tags: security, firewall, bot-protection, ip-blocking, brute-force
 Requires at least: 5.3
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.9.2.3
+Stable tag: 5.9.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,15 @@ Yes. PRO adds 2FA authentication, geo-blocking (195 countries), DDoS protection,
 6. ⚙️ Security settings with multiple bot detection options
 
 == Changelog ==
+
+= 5.9.2.4 =
+* 🎛️ **Settings UX Strip, 1-Click Protection Profiles & Section Bar:** added a live protection progress bar (`N/M protections enabled`), prioritized clickable recommendations with score weights, 1-click protection profiles (**Soft / Moderate / Strict**), and a sticky section navigation bar at the top of the Settings tab. Applying a profile now updates the visible settings inputs and switches in place, refreshes the protection summary, and shows a confirmation toast without reloading the page.
+* 🛡️ **CSP Report-Only Mode & Security Score Integration:** added a `Content-Security-Policy-Report-Only` testing toggle so administrators can test CSP policies without blocking page resources, and included CSP in the Security Score calculation.
+* 🔐 **Banned Usernames & oEmbed Author Privacy:** added instant 1st-attempt blocking for forbidden login names (e.g., `admin`, `root`, `test`, while never blocking real existing accounts) and stripped `author_name` / `author_url` from oEmbed discovery responses when REST API user protection is enabled.
+* 📧 **Emergency Administrator Email Unblock on 403 Page:** site administrators who accidentally trigger a block can now request a signed, single-use 30-minute unblock link sent directly to their administrator email from the 403 challenge screen.
+* 📦 **1-Click JSON Configuration Export & Import:** added full JSON backup and restore for plugin settings, bot detection switches, and manual whitelists.
+* 🔗 **Fixed-Window Referer Velocity Counters:** `cybersec_safe_referer_check()` now tracks 1-minute, 5-minute, and per-page no-referer counters through `cybersec_rate_window_hit()` instead of resetting the transient TTL on every request, preventing false blocks when a legitimate visitor continuously navigates tracked pages for more than 5 minutes.
+* 🤖 **Expanded AI & RAG Extractor Signatures + `robots.txt` / `noai, noimageai` Directives:** added `JinaBot`, `FirecrawlAgent`, `Crawl4AI`, `Spider-Cloud`, `Novellum`, `Poseidon Research`, `Scrapfly`, `Brightbot`, and other modern AI extraction agents; when AI bot blocking is enabled, CyberPulse now also appends `Disallow: /` rules to virtual `robots.txt`, sends `X-Robots-Tag: noai, noimageai`, and detects automated headless browsers (`navigator.webdriver` / Playwright / Puppeteer) on the 403 Proof-of-Work challenge.
 
 = 5.9.2.3 =
 * 🛡️ **Smarter Proof-of-Work Unblock on 403 Page:** solving the browser proof-of-work challenge now lifts single-IP heuristic temporary blocks (rate limiting, referer velocity, datacenter browsing, UA anomaly) while keeping hard attack penalties (brute force, hidden-file probing, XSS, SQL injection, 404 scanning, permanent bans) locked. Real visitors behind VPNs or shared CGNAT addresses can now self-unblock cleanly without hitting a dead-end error.

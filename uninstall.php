@@ -131,7 +131,10 @@ delete_option('cyberpulse_pulse_reported');
 delete_option('cyberpulse_heartbeat_data');
 delete_option('cyberpulse_license_info');
 delete_option('cyberpulse_license_last_known_status');
+delete_option('cyberpulse_license_last_verified');
 delete_option('cyberpulse_pro_just_activated');
+delete_option('cyberpulse_pro_ever_initialized');
+delete_option('cyberpulse_profile');
 
 // The PRO build keeps temporary blocks in a dedicated table. FREE reads and
 // writes it through the bridge, so a site that ran PRO would otherwise keep

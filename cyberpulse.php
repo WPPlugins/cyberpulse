@@ -3,7 +3,7 @@
  * Plugin Name: CyberPulse — Advanced Security & Bot Protection
  * Plugin URI: https://wordpress.org/plugins/cyberpulse
  * Description: Real-time security heartbeat for your WordPress. Monitors every request, blocks bots instantly, protects against brute force and AI scraping. Feel the pulse of protection. Free version with PRO upgrade available.
- * Version: 5.9.2.3
+ * Version: 5.9.2.4
  * Author: CyberPulse Security
  * Author URI: https://cyberpulse-security.com
  * License: GPLv2 or later
@@ -560,4 +560,3 @@ function cybersec_add_settings_link($links) {
     $links[] = $support_link;
     return $links;
 }
-

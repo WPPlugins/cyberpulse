@@ -315,7 +315,7 @@ define('CYBERSEC_PERMABAN_LADDER_HITS', 3);
 define('CYBERSEC_SUBNET_ESCALATION_IPS', 3);
 define('CYBERSEC_PERMABAN_LADDER_OPTION', 'cybersec_permaban_ladder');
 define('CYBERSEC_PERMABAN_MIGRATION_OPTION', 'cybersec_permaban_migrated');
-define('CYBERSEC_VERSION', '5.9.2.3');
+define('CYBERSEC_VERSION', '5.9.2.4');
 
 /**
  * Schema revision of the temporary-block table. Bump to re-run dbDelta().
@@ -525,6 +525,249 @@ function cybersec_get_settings() {
 add_action('update_option_' . CYBERSEC_SETTINGS_OPTION, function() {
     wp_cache_delete('cybersec_settings', 'cybersec');
 }, 10, 0);
+
+/**
+ * Returns the summary of enabled FREE protections for the Settings UX strip.
+ *
+ * @return array{enabled:int,total:int,percent:int}
+ */
+function cybersec_settings_protection_summary() {
+    $s   = cybersec_get_settings();
+    $keys = array(
+        'brute_enabled',
+        'hide_wp',
+        'hide_wp_version',
+        'remove_script_versions',
+        'hide_login_errors',
+        'disable_xmlrpc_pingbacks',
+        'rest_api_protection',
+        'rate_limiting_enabled',
+        '404_detection_enabled',
+        'referer_safe_check',
+        'enable_csp_headers',
+        'enable_nosniff_header',
+        'enable_referrer_policy',
+        'ai_training_block_enabled',
+        'disable_file_edit',
+    );
+    if (function_exists('cybersec_site_is_https') && cybersec_site_is_https()) {
+        $keys[] = 'force_secure_cookies';
+    }
+    $total   = count($keys);
+    $enabled = 0;
+    foreach ($keys as $k) {
+        if (!empty($s[$k])) {
+            $enabled++;
+        }
+    }
+    $percent = $total > 0 ? (int) round(($enabled / $total) * 100) : 0;
+    return array('enabled' => $enabled, 'total' => $total, 'percent' => $percent);
+}
+
+/**
+ * Returns recommendations for the Settings UX strip mapped to section anchors.
+ *
+ * @return array<int,array{label:string,anchor:string,penalty:int}>
+ */
+function cybersec_settings_recommendations() {
+    if (!function_exists('cybersec_get_security_score')) {
+        return array();
+    }
+    $score = cybersec_get_security_score();
+    if (!is_array($score) || empty($score['issues'])) {
+        return array();
+    }
+    $anchors = array(
+        'Brute force protection is disabled'             => 'cp-sec-login',
+        'WordPress system files are not hidden'          => 'cp-sec-hardening',
+        'Rate Limiting is disabled'                      => 'cp-sec-flood',
+        'WordPress version is not hidden'                => 'cp-sec-hardening',
+        'Script/style versions are visible in URLs'      => 'cp-sec-hardening',
+        'Detailed login errors are not hidden'           => 'cp-sec-hardening',
+        'XML-RPC pingbacks are not disabled'             => 'cp-sec-hardening',
+        'Secure Cookies are not enabled'                 => 'cp-sec-hardening',
+        'REST API (user list) is not protected'          => 'cp-sec-hardening',
+        'Direct access to plugins/themes is not blocked' => 'cp-sec-hardening',
+        'Referer check is disabled'                      => 'cp-sec-referer',
+        'CSP headers are disabled'                       => 'cp-sec-hardening',
+    );
+    $out = array();
+    foreach ($score['issues'] as $issue) {
+        $penalty = isset($issue['penalty']) ? (int) $issue['penalty'] : 0;
+        if ($penalty <= 0) {
+            continue;
+        }
+        $label  = (string) ($issue['text'] ?? '');
+        $anchor = '';
+        foreach ($anchors as $en => $target) {
+            if ($label === $en || $label === cybersec_translate($en)) {
+                $anchor = $target;
+                break;
+            }
+        }
+        $out[] = array('label' => $label, 'anchor' => $anchor, 'penalty' => $penalty);
+    }
+    return $out;
+}
+
+/**
+ * Built-in protection profiles for the FREE edition.
+ *
+ * @return array<string,array{label:string,description:string,settings:array,bot:array}>
+ */
+function cybersec_profiles_definitions() {
+    return array(
+        'light' => array(
+            'label'       => cybersec_translate('Soft'),
+            'description' => cybersec_translate('Generous limits and fewer heuristic checks, for sites that see false positives.'),
+            'settings'    => array(
+                'brute_max_attempts'        => 10,
+                'brute_window_minutes'      => 15,
+                'rate_limit_requests'       => 120,
+                'rate_limit_window'         => 60,
+                '404_threshold'             => 30,
+                '404_window'                => 10,
+                'referer_history_threshold' => 3,
+                'referer_rate_1min'         => 25,
+                'referer_rate_5min'         => 60,
+                'referer_same_page'         => 20,
+                'referer_no_proxy_rate'     => 20,
+                'auto_unblock_minutes'      => 15,
+            ),
+            'bot' => array(
+                'user_agent_anomalies'  => 0,
+                'empty_accept_language' => 0,
+                'http_1_0'              => 0,
+                'suspicious_headers'    => 0,
+            ),
+        ),
+        'balanced' => array(
+            'label'       => cybersec_translate('Moderate'),
+            'description' => cybersec_translate('Recommended balanced limits for most WordPress sites.'),
+            'settings'    => array(
+                'brute_max_attempts'        => 5,
+                'brute_window_minutes'      => 15,
+                'rate_limit_requests'       => 45,
+                'rate_limit_window'         => 60,
+                '404_threshold'             => 10,
+                '404_window'                => 5,
+                'referer_history_threshold' => 1,
+                'referer_rate_1min'         => 15,
+                'referer_rate_5min'         => 30,
+                'referer_same_page'         => 10,
+                'referer_no_proxy_rate'     => 10,
+                'auto_unblock_minutes'      => 30,
+            ),
+            'bot' => array(
+                'user_agent_anomalies'  => 1,
+                'empty_accept_language' => 0,
+                'http_1_0'              => 1,
+                'suspicious_headers'    => 1,
+            ),
+        ),
+        'strict' => array(
+            'label'       => cybersec_translate('Strict'),
+            'description' => cybersec_translate('Tight limits and all heuristic checks enabled, for sites under active attack.'),
+            'settings'    => array(
+                'brute_max_attempts'        => 3,
+                'brute_window_minutes'      => 15,
+                'rate_limit_requests'       => 20,
+                'rate_limit_window'         => 60,
+                '404_threshold'             => 5,
+                '404_window'                => 5,
+                'referer_history_threshold' => 1,
+                'referer_rate_1min'         => 8,
+                'referer_rate_5min'         => 15,
+                'referer_same_page'         => 5,
+                'referer_no_proxy_rate'     => 5,
+                'auto_unblock_minutes'      => 60,
+            ),
+            'bot' => array(
+                'user_agent_anomalies'  => 1,
+                'empty_accept_language' => 1,
+                'http_1_0'              => 1,
+                'suspicious_headers'    => 1,
+            ),
+        ),
+    );
+}
+
+/**
+ * Returns the currently active profile slug, or ''.
+ *
+ * @return string
+ */
+function cybersec_profiles_current() {
+    $level = (string) get_option('cyberpulse_profile', '');
+    $defs  = cybersec_profiles_definitions();
+    return isset($defs[$level]) ? $level : '';
+}
+
+/**
+ * Applies a built-in FREE protection profile.
+ *
+ * Shared by the plain POST handler and the AJAX endpoint so both paths write
+ * exactly the same settings.
+ *
+ * @param string $level Profile slug (light|balanced|strict).
+ * @return bool True when the profile existed and was applied.
+ */
+function cybersec_profiles_apply($level) {
+    $defs  = cybersec_profiles_definitions();
+    $level = sanitize_key((string) $level);
+
+    if (!isset($defs[$level])) {
+        return false;
+    }
+
+    $settings = get_option(CYBERSEC_SETTINGS_OPTION, array());
+    $settings = is_array($settings) ? $settings : array();
+    update_option(CYBERSEC_SETTINGS_OPTION, array_merge($settings, $defs[$level]['settings']));
+
+    $bot = get_option(CYBERSEC_BOT_OPTIONS, array());
+    $bot = array_merge(cybersec_get_default_bot_options(), is_array($bot) ? $bot : array(), $defs[$level]['bot']);
+    update_option(CYBERSEC_BOT_OPTIONS, $bot);
+
+    update_option('cyberpulse_profile', $level, false);
+    wp_cache_delete('cybersec_settings', 'cybersec');
+
+    if (function_exists('cybersec_audit_log')) {
+        cybersec_audit_log('PROFILE_APPLIED', 'Security profile: ' . $level);
+    }
+
+    return true;
+}
+
+/**
+ * Applies a protection profile from the Settings UX strip (non-AJAX fallback).
+ *
+ * @return void
+ */
+function cybersec_free_handle_profile_request() {
+    if (!is_admin() || wp_doing_ajax() || wp_doing_cron()) {
+        return;
+    }
+    // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified below
+    $action = isset($_POST['cyberpulse_profile_action']) ? sanitize_key(wp_unslash($_POST['cyberpulse_profile_action'])) : '';
+    if (strpos($action, 'apply_') !== 0) {
+        return;
+    }
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+    check_admin_referer('cyberpulse_profile_apply', 'cyberpulse_profile_nonce');
+
+    $level  = substr($action, 6);
+    $result = cybersec_profiles_apply($level) ? 'ok' : 'bad';
+
+    wp_safe_redirect(add_query_arg(
+        'cyberpulse_profile',
+        $result,
+        admin_url('admin.php?page=cyber-security&cybersec_tab=settings')
+    ));
+    exit;
+}
+add_action('admin_init', 'cybersec_free_handle_profile_request', 6);
 
 /**
  * Sets a plugin cookie with SameSite=Lax, HttpOnly and Secure-when-HTTPS.
@@ -8325,38 +8568,9 @@ function cybersec_safe_referer_check($ip, $mp) {
     }
     
     if ($has_valid_cookie) {
-        $request_key = 'cybersec_rate_' . $ip; 
-        $requests = wp_cache_get($request_key, 'cybersec_rate');
-        if ($requests === false) {
-            $requests = get_transient($request_key);
-            if ($requests !== false) wp_cache_set($request_key, $requests, 'cybersec_rate', 30);
-        }
-        if ($requests === false) $requests = 0; 
-        $requests++; 
-        set_transient($request_key, $requests, 60);
-        wp_cache_set($request_key, $requests, 'cybersec_rate', 30);
-        
-        $request_key_5min = 'cybersec_rate_5min_' . $ip; 
-        $requests_5min = wp_cache_get($request_key_5min, 'cybersec_rate_5min');
-        if ($requests_5min === false) {
-            $requests_5min = get_transient($request_key_5min);
-            if ($requests_5min !== false) wp_cache_set($request_key_5min, $requests_5min, 'cybersec_rate_5min', 300);
-        }
-        if ($requests_5min === false) $requests_5min = 0; 
-        $requests_5min++; 
-        set_transient($request_key_5min, $requests_5min, 300);
-        wp_cache_set($request_key_5min, $requests_5min, 'cybersec_rate_5min', 300);
-        
-        $page_key = 'cybersec_page_' . $ip . '_' . md5($mp); 
-        $page_hits = wp_cache_get($page_key, 'cybersec_page');
-        if ($page_hits === false) {
-            $page_hits = get_transient($page_key);
-            if ($page_hits !== false) wp_cache_set($page_key, $page_hits, 'cybersec_page', 300);
-        }
-        if ($page_hits === false) $page_hits = 0; 
-        $page_hits++; 
-        set_transient($page_key, $page_hits, 300);
-        wp_cache_set($page_key, $page_hits, 'cybersec_page', 300);
+        $requests      = cybersec_rate_window_hit('cybersec_rate_' . $ip, 60);
+        $requests_5min = cybersec_rate_window_hit('cybersec_rate_5min_' . $ip, 300);
+        $page_hits     = cybersec_rate_window_hit('cybersec_page_' . $ip . '_' . md5($mp), 300);
         
         $should_block = false; 
         $block_reason = '';
@@ -8382,27 +8596,8 @@ function cybersec_safe_referer_check($ip, $mp) {
     $ip_history = isset($offenders[$ip]) ? $offenders[$ip]['count'] : 0; 
     if ($ip_history == 0) return false;
     
-    $request_key = 'cybersec_rate_' . $ip; 
-    $requests = wp_cache_get($request_key, 'cybersec_rate');
-    if ($requests === false) {
-        $requests = get_transient($request_key);
-        if ($requests !== false) wp_cache_set($request_key, $requests, 'cybersec_rate', 30);
-    }
-    if ($requests === false) $requests = 0; 
-    $requests++; 
-    set_transient($request_key, $requests, 60);
-    wp_cache_set($request_key, $requests, 'cybersec_rate', 30);
-    
-    $page_key = 'cybersec_page_' . $ip . '_' . md5($mp); 
-    $page_hits = wp_cache_get($page_key, 'cybersec_page');
-    if ($page_hits === false) {
-        $page_hits = get_transient($page_key);
-        if ($page_hits !== false) wp_cache_set($page_key, $page_hits, 'cybersec_page', 300);
-    }
-    if ($page_hits === false) $page_hits = 0; 
-    $page_hits++; 
-    set_transient($page_key, $page_hits, 300);
-    wp_cache_set($page_key, $page_hits, 'cybersec_page', 300);
+    $requests  = cybersec_rate_window_hit('cybersec_rate_' . $ip, 60);
+    $page_hits = cybersec_rate_window_hit('cybersec_page_' . $ip . '_' . md5($mp), 300);
     
     $should_block = false; 
     $block_reason = '';
@@ -8564,6 +8759,23 @@ function cybersec_get_ai_bot_signatures_map() {
         // htaccess-only signatures that must be present in PHP too
         'RayluBot' => 'training',
         'TokenFoundryBot' => 'training',
+
+        // Modern AI scraping & RAG extraction agents (2025–2026)
+        'JinaBot' => 'training',
+        'r.jina.ai' => 'training',
+        'FirecrawlAgent' => 'training',
+        'Firecrawl' => 'training',
+        'Crawl4AI' => 'training',
+        'Spider-Cloud' => 'training',
+        'SpiderBot' => 'training',
+        'Novellum' => 'training',
+        'Poseidon Research' => 'training',
+        'Scrapfly' => 'training',
+        'Brightbot' => 'training',
+        'ICC-Crawler' => 'training',
+        'VelenPublicWebCrawler' => 'training',
+        'Kangaroo Bot' => 'training',
+        'Sidetrade indexer bot' => 'training',
 
         // --- SEARCH (can bring visitors) ---
         'ChatGPT-User' => 'search',
@@ -9579,10 +9791,7 @@ function cybersec_check_batch_rest_attack() {
     }
     
     $key = 'cybersec_batch_rate_' . md5($ip);
-    $count = get_transient($key);
-    if ($count === false) $count = 0;
-    $count++;
-    set_transient($key, $count, 60);
+    $count = cybersec_rate_window_hit($key, 60);
     
     if ($count > 20) {
         $reason = 'REST batch rate limit exceeded (' . $count . '/min)';
@@ -9590,7 +9799,7 @@ function cybersec_check_batch_rest_attack() {
         cybersec_ban_ip_via_ladder($ip, $reason);
         cybersec_increment_stat('blocked');
         
-        delete_transient($key);
+        cybersec_runtime_delete($key);
         cybersec_show_block_page($ip, cybersec_translate('Too many API requests. Access denied.'));
         exit;
     }
@@ -12517,6 +12726,152 @@ function cybersec_handle_self_unblock() {
 add_action('init', 'cybersec_handle_self_unblock', 5);
 
 /**
+ * Creates a signed single-use token for the administrator email unblock link.
+ *
+ * @param string $email
+ * @param string $ip
+ * @param int    $ttl
+ * @return string
+ */
+function cybersec_unblock_email_token($email, $ip, $ttl = 1800) {
+    $expires = time() + max(60, (int) $ttl);
+    $data    = strtolower(trim((string) $email)) . '|' . $ip . '|' . $expires;
+    $hash    = hash_hmac('sha256', $data, wp_salt('nonce'));
+    return base64_encode($data . '|' . $hash);
+}
+
+/**
+ * Verifies an emailed unblock token.
+ *
+ * @param string $token
+ * @return array{email:string,ip:string}|false
+ */
+function cybersec_unblock_email_verify_token($token) {
+    $decoded = base64_decode((string) $token, true);
+    if ($decoded === false) {
+        return false;
+    }
+    $parts = explode('|', $decoded);
+    if (count($parts) !== 4) {
+        return false;
+    }
+    list($email, $ip, $expires, $hash) = $parts;
+    if (!is_email($email) || !filter_var($ip, FILTER_VALIDATE_IP)) {
+        return false;
+    }
+    if (time() > (int) $expires) {
+        return false;
+    }
+    $expected = hash_hmac('sha256', $email . '|' . $ip . '|' . $expires, wp_salt('nonce'));
+    if (!hash_equals($expected, (string) $hash)) {
+        return false;
+    }
+    return array('email' => $email, 'ip' => $ip);
+}
+
+/**
+ * AJAX: sends a one-time unblock link when the submitted address belongs to an
+ * administrator of this site. Always returns a neutral message to prevent user
+ * enumeration from the 403 block page.
+ *
+ * @return void
+ */
+function cybersec_ajax_unblock_email_request() {
+    check_ajax_referer('cyberpulse_unblock_email', 'nonce');
+
+    $ok_message = cybersec_translate('If that address belongs to a site administrator, an unblock link has been sent.');
+    $ip         = cybersec_get_visitor_ip();
+
+    if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+        wp_send_json_error(array('message' => cybersec_translate('Invalid request.')), 400);
+    }
+
+    $email = isset($_POST['email']) ? sanitize_email(wp_unslash($_POST['email'])) : '';
+    if (empty($email) || !is_email($email)) {
+        wp_send_json_error(array('message' => cybersec_translate('Please enter a valid email address.')), 400);
+    }
+
+    $ip_key    = 'cyberpulse_unblock_req_ip_' . md5($ip);
+    $email_key = 'cyberpulse_unblock_req_mail_' . md5(strtolower($email));
+    if ((int) get_transient($ip_key) >= 3 || (int) get_transient($email_key) >= 3) {
+        wp_send_json_success(array('message' => $ok_message));
+    }
+
+    set_transient($ip_key, (int) get_transient($ip_key) + 1, 15 * MINUTE_IN_SECONDS);
+    set_transient($email_key, (int) get_transient($email_key) + 1, 15 * MINUTE_IN_SECONDS);
+
+    $user = get_user_by('email', $email);
+    if (!$user || !user_can($user, 'manage_options')) {
+        wp_send_json_success(array('message' => $ok_message));
+    }
+
+    $token = cybersec_unblock_email_token($user->user_email, $ip);
+    set_transient(
+        'cyberpulse_unblock_' . md5($token),
+        array('email' => strtolower((string) $user->user_email), 'ip' => $ip),
+        30 * MINUTE_IN_SECONDS
+    );
+
+    $link = add_query_arg('cyberpulse_unblock', rawurlencode($token), home_url('/'));
+    $site = wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES);
+
+    wp_mail(
+        $user->user_email,
+        sprintf('[%s] %s', $site, cybersec_translate('Unblock link')),
+        sprintf(cybersec_translate('Someone requested access from IP %s.'), $ip) . "\n\n"
+        . cybersec_translate('Open this link from that same connection to restore access:') . "\n"
+        . $link . "\n\n"
+        . cybersec_translate('The link works once and expires in 30 minutes.') . "\n"
+        . cybersec_translate('If you did not request it, you can ignore this email.')
+    );
+
+    cybersec_fs_put_contents(
+        CYBERSEC_LOG_DIR . 'unblocks.log',
+        '[' . current_time('Y-m-d H:i:s') . "] UNBLOCK LINK SENT | IP: {$ip} | User: {$user->user_login}\n",
+        FILE_APPEND | LOCK_EX
+    );
+
+    wp_send_json_success(array('message' => $ok_message));
+}
+add_action('wp_ajax_nopriv_cyberpulse_unblock_email_request', 'cybersec_ajax_unblock_email_request');
+add_action('wp_ajax_cyberpulse_unblock_email_request', 'cybersec_ajax_unblock_email_request');
+
+/**
+ * Consumes an emailed administrator unblock link on `init` priority 0.
+ *
+ * @return void
+ */
+function cybersec_handle_email_unblock() {
+    // phpcs:disable WordPress.Security.NonceVerification.Recommended -- the signed token is the credential
+    if (empty($_GET['cyberpulse_unblock'])) {
+        return;
+    }
+    $token = sanitize_text_field(wp_unslash($_GET['cyberpulse_unblock']));
+    // phpcs:enable
+
+    $data = cybersec_unblock_email_verify_token($token);
+    $key  = 'cyberpulse_unblock_' . md5($token);
+    $used = get_transient($key);
+
+    if ($data === false || !is_array($used)) {
+        return;
+    }
+
+    delete_transient($key);
+    $ip = cybersec_get_visitor_ip();
+
+    if ($ip !== (string) $used['ip']) {
+        cybersec_log_blocked_bot($ip, 'Unblock link IP mismatch: token_for=' . $used['ip'] . ' requester=' . $ip);
+        return;
+    }
+
+    cybersec_remove_all_blocks($data['ip'], 'email-link');
+    wp_safe_redirect(home_url('/'));
+    exit;
+}
+add_action('init', 'cybersec_handle_email_unblock', 0);
+
+/**
  * Renders the standard 403 block page with the given reason.
  *
  * @param string $ip
@@ -12649,6 +13004,16 @@ function cybersec_show_unified_block_page($ip, $reason = '', $use_turnstile = fa
         <p class="sw-auto-unblock"><?php echo esc_html(cybersec_translate('Auto-unblock in')); ?> <strong><?php echo (int)$mn; ?> <?php echo esc_html(cybersec_translate('min')); ?></strong></p>
         <?php endif; ?>
 
+        <div class="sw-test-box" style="margin-top:12px;">
+            <h3><?php echo esc_html(cybersec_translate('Cannot pass the check?')); ?></h3>
+            <p><?php echo esc_html(cybersec_translate('Site administrators can enter their account email to receive a one-time unblock link.')); ?></p>
+            <input type="email" id="sw-unblock-email" class="sw-answer-input" style="width:100%;max-width:320px;font-size:0.9rem;padding:8px 10px;border-radius:4px;border:1px solid rgba(0,224,72,0.35);background:#0c100c;color:#e0f0d8;"
+                   placeholder="<?php echo esc_attr(cybersec_translate('Administrator email')); ?>" autocomplete="email" />
+            <br>
+            <button class="sw-btn" id="sw-unblock-request-btn" style="margin-top:10px;"><?php echo esc_html(cybersec_translate('Send unblock link')); ?></button>
+            <div id="sw-unblock-status" class="sw-error" style="display:none;margin-top:8px;"></div>
+        </div>
+
         <div class="sw-footer">
             <a href="https://cyberpulse-security.com" target="_blank" rel="noopener" class="sw-brand">
                 <?php echo $shield_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted inline SVG ?>
@@ -12663,6 +13028,8 @@ function cybersec_show_unified_block_page($ip, $reason = '', $use_turnstile = fa
         human_token: <?php echo wp_json_encode($human_token); ?>,
         redirect_url: <?php echo wp_json_encode($current_url); ?>,
         nonce: <?php echo wp_json_encode(wp_create_nonce('cybersec_human_verify')); ?>,
+        unblockNonce: <?php echo wp_json_encode(wp_create_nonce('cyberpulse_unblock_email')); ?>,
+        unblockEmailEnabled: true,
         pow: {
             challenge: <?php echo wp_json_encode($pow['challenge']); ?>,
             difficulty: <?php echo (int) $pow['difficulty']; ?>
@@ -12675,7 +13042,9 @@ function cybersec_show_unified_block_page($ip, $reason = '', $use_turnstile = fa
             refresh: <?php echo wp_json_encode(cybersec_translate('Refresh')); ?>,
             try_again: <?php echo wp_json_encode(cybersec_translate('Try again')); ?>,
             checking: <?php echo wp_json_encode(cybersec_translate('Checking...')); ?>,
-            solved: <?php echo wp_json_encode(cybersec_translate('Check complete. Unlocking...')); ?>
+            solved: <?php echo wp_json_encode(cybersec_translate('Check complete. Unlocking...')); ?>,
+            sending: <?php echo wp_json_encode(cybersec_translate('Sending...')); ?>,
+            enter_email: <?php echo wp_json_encode(cybersec_translate('Please enter a valid email address.')); ?>
         }
     };
     </script>
@@ -12790,9 +13159,21 @@ function cybersec_ajax_human_verify() {
 
     $token    = isset($_POST['cybersec_human_token']) ? sanitize_text_field(wp_unslash($_POST['cybersec_human_token'])) : '';
     $solution = isset($_POST['cybersec_pow_nonce']) ? sanitize_text_field(wp_unslash($_POST['cybersec_pow_nonce'])) : '';
+    $auto_flg = isset($_POST['cybersec_automation_flag']) ? sanitize_key(wp_unslash($_POST['cybersec_automation_flag'])) : '';
 
     if ($token === '' || $solution === '') {
         wp_send_json_error(array('message' => esc_html(cybersec_translate('Invalid parameters.'))));
+    }
+
+    // Reject automated headless browsers (Playwright / Puppeteer / Selenium)
+    // attempting to auto-solve the Proof-of-Work challenge.
+    if ($auto_flg !== '') {
+        $state_key_early = 'cybersec_pow_' . md5($token);
+        delete_transient($state_key_early);
+        cybersec_log_blocked_bot($ip, cybersec_translate('Headless browser automation detected on PoW challenge') . ' (' . $auto_flg . ')');
+        wp_send_json_error(array(
+            'message' => esc_html(cybersec_translate('Automated browser detected. Verification failed.')),
+        ));
     }
 
     // Secondary throttle: 10 attempts per IP per 5 minutes.
@@ -13177,10 +13558,128 @@ function cybersec_send_csp_headers() {
             header('X-Frame-Options: SAMEORIGIN');
         }
 
-        header('Content-Security-Policy: ' . $csp);
+        $header_name = !empty($settings['csp_report_only'])
+            ? 'Content-Security-Policy-Report-Only'
+            : 'Content-Security-Policy';
+        header($header_name . ': ' . $csp);
     }
 }
 add_action('send_headers', 'cybersec_send_csp_headers', 20);
+
+/**
+ * Appends `Disallow: /` rules for active AI crawlers to the virtual robots.txt.
+ *
+ * When AI Training or AI Search bot blocking is enabled, compliant AI crawlers
+ * (OpenAI, Anthropic, Apple, Google-Extended, Cohere, Meta, etc.) read
+ * robots.txt first and refrain from crawling the site at all — saving server
+ * bandwidth before PHP or .htaccess has to reject individual page requests.
+ *
+ * @param string $output Existing robots.txt content.
+ * @return string
+ */
+function cybersec_ai_robots_txt($output) {
+    $active_bots = cybersec_get_active_ai_bot_signatures();
+    if (empty($active_bots)) {
+        return $output;
+    }
+
+    $canonical_agents = array(
+        'GPTBot',
+        'ChatGPT-User',
+        'OAI-SearchBot',
+        'ClaudeBot',
+        'Claude-Web',
+        'Claude-SearchBot',
+        'anthropic-ai',
+        'Google-Extended',
+        'Applebot-Extended',
+        'CCBot',
+        'PerplexityBot',
+        'Perplexity-User',
+        'Bytespider',
+        'Amazonbot',
+        'Meta-ExternalAgent',
+        'Meta-ExternalFetcher',
+        'cohere-ai',
+        'Diffbot',
+        'YouBot',
+        'AI2Bot',
+        'Omgilibot',
+        'DeepSeekBot',
+        'GrokBot',
+        'JinaBot',
+        'FirecrawlAgent',
+        'Crawl4AI',
+    );
+
+    $active_lookup = array();
+    foreach ($active_bots as $sig) {
+        $active_lookup[strtolower((string) $sig)] = true;
+    }
+
+    $lines = array('', '# CyberPulse AI Scraping Protection');
+    $added = 0;
+
+    foreach ($canonical_agents as $agent) {
+        if (!isset($active_lookup[strtolower($agent)])) {
+            continue;
+        }
+        if (stripos((string) $output, 'User-agent: ' . $agent) !== false) {
+            continue;
+        }
+        $lines[] = 'User-agent: ' . $agent;
+        $lines[] = 'Disallow: /';
+        $added++;
+    }
+
+    if ($added === 0) {
+        return $output;
+    }
+
+    return rtrim((string) $output) . "\n" . implode("\n", $lines) . "\n";
+}
+add_filter('robots_txt', 'cybersec_ai_robots_txt', 98, 1);
+
+/**
+ * Emits `X-Robots-Tag: noai, noimageai` on front-end responses when AI Training
+ * Bot blocking is enabled, instructing allowed search engines (Google, Bing,
+ * Yandex) not to use site text or images for generative AI training.
+ *
+ * @return void
+ */
+function cybersec_send_noai_headers() {
+    if (headers_sent() || is_admin()) {
+        return;
+    }
+
+    $settings = cybersec_get_settings();
+    if (empty($settings['ai_training_block_enabled'])) {
+        return;
+    }
+
+    header('X-Robots-Tag: noai, noimageai');
+}
+add_action('send_headers', 'cybersec_send_noai_headers', 21);
+
+/**
+ * Outputs `<meta name="robots" content="noai, noimageai">` in `<head>` when
+ * AI Training Bot blocking is enabled.
+ *
+ * @return void
+ */
+function cybersec_send_noai_meta_tag() {
+    if (is_admin()) {
+        return;
+    }
+
+    $settings = cybersec_get_settings();
+    if (empty($settings['ai_training_block_enabled'])) {
+        return;
+    }
+
+    echo '<meta name="robots" content="noai, noimageai">' . "\n";
+}
+add_action('wp_head', 'cybersec_send_noai_meta_tag', 1);
 
 /**
  * Returns true when counters can live outside the database.
@@ -13386,6 +13885,14 @@ function cybersec_rate_limiting(){
  */
 function cybersec_rest_api_protection(){ $s=cybersec_get_settings(); if(empty($s['rest_api_protection'])) return; add_filter('rest_endpoints',function($ep){ if(isset($ep['/wp/v2/users'])) unset($ep['/wp/v2/users']); if(isset($ep['/wp/v2/users/(?P<id>[\d]+)'])&&!is_user_logged_in()) unset($ep['/wp/v2/users/(?P<id>[\d]+)']); return $ep; });
 
+    // Strip author name and URL from oEmbed discovery payload to prevent username enumeration.
+    add_filter('oembed_response_data', function ($data) {
+        if (is_array($data)) {
+            unset($data['author_name'], $data['author_url']);
+        }
+        return $data;
+    }, 99, 1);
+
     // Anonymous clients cannot pull the whole site in one request: /wp/v2/posts
     // accepted posts_per_page=100 and turned the REST API into a free scraper.
     // Capped at 50 (filterable via 'cybersec_rest_max_per_page') so public
@@ -13406,6 +13913,90 @@ function cybersec_rest_api_protection(){ $s=cybersec_get_settings(); if(empty($s
         return $args;
     }, 10, 2); }
 add_action('init','cybersec_rest_api_protection');
+
+/**
+ * Returns the sanitised list of usernames that trigger an immediate block.
+ *
+ * @return string[] Lowercase usernames.
+ */
+function cybersec_get_banned_usernames() {
+    $s   = cybersec_get_settings();
+    $raw = isset($s['brute_banned_usernames']) ? (string) $s['brute_banned_usernames'] : '';
+
+    if (trim($raw) === '') {
+        return array();
+    }
+
+    $lines = preg_split('/[\r\n,;]+/', strtolower($raw));
+    if (!is_array($lines)) {
+        return array();
+    }
+
+    $out = array();
+    foreach ($lines as $item) {
+        $item = trim($item);
+        if ($item !== '' && strlen($item) <= 60) {
+            $out[$item] = $item;
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * Immediately blocks login attempts using a forbidden username (e.g. "admin", "root"),
+ * unless a real WordPress user with that exact login exists on this site.
+ *
+ * @param WP_User|WP_Error|null $user     Authenticated user or error.
+ * @param string                $username Submitted username.
+ * @return WP_User|WP_Error|null
+ */
+function cybersec_check_banned_username($user, $username) {
+    $username = trim((string) $username);
+    if ($username === '') {
+        return $user;
+    }
+
+    $s = cybersec_get_settings();
+    if (empty($s['brute_enabled'])) {
+        return $user;
+    }
+
+    $banned = cybersec_get_banned_usernames();
+    if (empty($banned)) {
+        return $user;
+    }
+
+    $candidate = strtolower($username);
+    if (!in_array($candidate, $banned, true)) {
+        return $user;
+    }
+
+    // Never lock out an account that actually exists on the site.
+    if (username_exists($username)) {
+        return $user;
+    }
+
+    $ip = cybersec_get_visitor_ip();
+    if (cybersec_is_server_ip($ip) || cybersec_is_whitelisted($ip)) {
+        return $user;
+    }
+
+    $safe_name = substr(preg_replace('/[^a-zA-Z0-9_.\-@]/', '', $username), 0, 40);
+    $reason    = cybersec_translate('Banned username login attempt') . ': ' . $safe_name;
+
+    cybersec_increment_stat('blocked');
+    cybersec_increment_stat('brute');
+    cybersec_ban_and_log($ip, $reason, true);
+
+    if (function_exists('cybersec_audit_log')) {
+        cybersec_audit_log('BANNED_USERNAME', $reason, 0);
+    }
+
+    cybersec_show_block_page($ip, cybersec_translate('Brute force protection. Access denied.'));
+    exit;
+}
+add_filter('authenticate', 'cybersec_check_banned_username', 1, 2);
 
 /**
  * Blocks direct non-asset access to /wp-content/plugins/ and
@@ -14262,7 +14853,5 @@ add_action('admin_init', function() {
         }
     }
 });
-
-
 
 

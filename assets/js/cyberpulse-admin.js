@@ -1969,8 +1969,17 @@
 
         toastHost.appendChild(el);
 
+        // The stylesheet keeps `.cp-toast` at opacity 0 until this class is
+        // added; without it the toast existed in the DOM but was invisible.
+        requestAnimationFrame(function () {
+            el.classList.add('is-visible');
+        });
+
         setTimeout(function () {
-            if (el.parentNode) { el.parentNode.removeChild(el); }
+            el.classList.remove('is-visible');
+            setTimeout(function () {
+                if (el.parentNode) { el.parentNode.removeChild(el); }
+            }, 250);
         }, 4000);
     }
 

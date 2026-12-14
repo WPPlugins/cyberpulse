@@ -183,6 +183,29 @@
             if (progressEl) progressEl.style.width = '0';
         }
 
+        function detectAutomation() {
+            try {
+                if (navigator.webdriver === true) {
+                    return 'webdriver';
+                }
+                if (window.callPhantom || window._phantom || window.__nightmare || window.domAutomation || window.domAutomationController) {
+                    return 'automation_globals';
+                }
+                if (document.documentElement && (
+                    document.documentElement.getAttribute('webdriver') !== null ||
+                    document.documentElement.getAttribute('selenium') !== null ||
+                    document.documentElement.getAttribute('driver') !== null
+                )) {
+                    return 'dom_webdriver_attr';
+                }
+                var ua = navigator.userAgent || '';
+                if (/HeadlessChrome|PhantomJS|Electron|SlimerJS/i.test(ua)) {
+                    return 'headless_ua';
+                }
+            } catch (e) {}
+            return '';
+        }
+
         function submit(solution) {
             statusEl.textContent = i18n.solved || 'Check complete. Unlocking...';
 
@@ -192,6 +215,10 @@
             formData.append('cybersec_pow_nonce', solution);
             formData.append('cybersec_redirect_url', cybersec403Data.redirect_url);
             formData.append('cybersec_ajax_nonce', cybersec403Data.nonce);
+            var autoFlag = detectAutomation();
+            if (autoFlag) {
+                formData.append('cybersec_automation_flag', autoFlag);
+            }
 
             fetch(cybersec403Data.ajaxurl, {
                 method: 'POST',
@@ -242,6 +269,54 @@
         run();
         if (retryBtn) {
             retryBtn.addEventListener('click', run);
+        }
+
+        // Administrator emergency email unblock handler
+        var emailInput  = document.getElementById('sw-unblock-email');
+        var emailButton = document.getElementById('sw-unblock-request-btn');
+        var emailStatus = document.getElementById('sw-unblock-status');
+
+        if (emailInput && emailButton && emailStatus && cybersec403Data.unblockEmailEnabled) {
+            emailButton.addEventListener('click', function() {
+                var email = (emailInput.value || '').trim();
+                if (!email || email.indexOf('@') === -1) {
+                    emailStatus.textContent = i18n.enter_email || 'Please enter a valid email address.';
+                    emailStatus.style.display = 'block';
+                    emailStatus.style.color = '#ff6060';
+                    return;
+                }
+                emailButton.disabled = true;
+                emailStatus.textContent = i18n.sending || 'Sending...';
+                emailStatus.style.display = 'block';
+                emailStatus.style.color = '#00e048';
+
+                var fd = new FormData();
+                fd.append('action', 'cyberpulse_unblock_email_request');
+                fd.append('email', email);
+                fd.append('nonce', cybersec403Data.unblockNonce || '');
+
+                fetch(cybersec403Data.ajaxurl, {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin'
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(res) {
+                    if (res && res.success && res.data && res.data.message) {
+                        emailStatus.textContent = res.data.message;
+                        emailStatus.style.color = '#00e048';
+                    } else {
+                        emailStatus.textContent = (res && res.data && res.data.message) || i18n.error || 'Error';
+                        emailStatus.style.color = '#ff6060';
+                        emailButton.disabled = false;
+                    }
+                })
+                .catch(function() {
+                    emailStatus.textContent = i18n.connection_error || 'Connection error.';
+                    emailStatus.style.color = '#ff6060';
+                    emailButton.disabled = false;
+                });
+            });
         }
     }
 

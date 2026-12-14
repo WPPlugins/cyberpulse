@@ -100,6 +100,7 @@ function cybersec_get_security_score() {
     if (empty($s['rest_api_protection'])) { $score -= 3; $issues[] = array('text' => cybersec_translate('REST API (user list) is not protected'), 'penalty' => 3); }
     if (empty($s['hide_plugins_themes'])) { $score -= 3; $issues[] = array('text' => cybersec_translate('Direct access to plugins/themes is not blocked'), 'penalty' => 3); }
     if (empty($s['referer_safe_check'])) { $score -= 5; $issues[] = array('text' => cybersec_translate('Referer check is disabled'), 'penalty' => 5); }
+    if (empty($s['enable_csp_headers'])) { $score -= 5; $issues[] = array('text' => cybersec_translate('CSP headers are disabled'), 'penalty' => 5); }
     
     $score = max(0, min(100, $score));
 
