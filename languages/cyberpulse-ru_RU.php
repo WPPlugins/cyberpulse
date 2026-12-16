@@ -1352,4 +1352,13 @@ return array(
     'Unknown profile.' => 'Неизвестный профиль.',
     'Headless browser automation detected on PoW challenge' => 'Обнаружена автоматизация Headless-браузера при проверке PoW',
     'Automated browser detected. Verification failed.' => 'Обнаружен автоматизированный браузер. Проверка не пройдена.',
+
+    // --- Synced 5.9.2.4 keys ---
+    'Brute force protection is off' => 'Защита от брутфорса отключена',
+    'System files and the WordPress version are exposed' => 'Системные файлы и версия WordPress открыты',
+    'Referer check is off — scraping is not limited' => 'Проверка Referer отключена — парсинг не ограничен',
+    'XML-RPC pingbacks are enabled (DDoS vector)' => 'XML-RPC пингбэки включены (вектор DDoS)',
+    'The built-in file editor is active' => 'Встроенный редактор файлов активен',
+    // --- Synced 5.9.2.4: save-bar retry label ---
+    'Retry' => 'Повторить',
 );

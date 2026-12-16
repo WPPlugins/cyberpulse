@@ -3,7 +3,7 @@
  * Plugin Name: CyberPulse — Advanced Security & Bot Protection
  * Plugin URI: https://wordpress.org/plugins/cyberpulse
  * Description: Real-time security heartbeat for your WordPress. Monitors every request, blocks bots instantly, protects against brute force and AI scraping. Feel the pulse of protection. Free version with PRO upgrade available.
- * Version: 5.9.2.4
+ * Version: 5.9.2.5
  * Author: CyberPulse Security
  * Author URI: https://cyberpulse-security.com
  * License: GPLv2 or later
@@ -336,10 +336,17 @@ function cybersec_locale_reset() {
  * (languages/cyberpulse-{locale}.php). Falls back to en_US and
  * finally to the original text.
  *
- * Both the loaded translation table and the resolved locale are
- * memoized per request. The locale is resolved only once — if the
- * language setting changes mid-request (rare), the cache will not
- * refresh until the next request.
+ * The loaded translation table is memoized per request, but the LOCALE is
+ * deliberately re-read on every call through cybersec_get_locale(): that
+ * function is memoized in a global, which cybersec_locale_reset() can clear.
+ *
+ * An earlier version also cached the locale in a `static $locale_cache` here,
+ * which made cybersec_locale_reset() a no-op: the static survived the reset,
+ * so a language change made in the same request (the AJAX save path, which
+ * re-renders the panel to build its JSON payload) kept returning strings in
+ * the OLD language until the browser reloaded the page. Reading the
+ * memoized-in-a-global locale instead keeps the per-string cost at one
+ * `isset()` and makes the reset actually work.
  *
  * @param string $text Original English string.
  * @return string
@@ -347,12 +354,8 @@ function cybersec_locale_reset() {
 function cybersec_translate($text) {
     static $translations = null;
     static $loaded_locale = null;
-    static $locale_cache = null;
 
-    if ($locale_cache === null) {
-        $locale_cache = cybersec_get_locale();
-    }
-    $current_locale = $locale_cache;
+    $current_locale = cybersec_get_locale();
 
     if ($translations === null || $loaded_locale !== $current_locale) {
         $file = __DIR__ . '/languages/cyberpulse-' . $current_locale . '.php';
@@ -363,6 +366,7 @@ function cybersec_translate($text) {
         }
         $loaded_locale = $current_locale;
     }
+
     return isset($translations[$text]) ? $translations[$text] : $text;
 }
 

@@ -4,7 +4,7 @@ Tags: security, firewall, bot-protection, ip-blocking, brute-force
 Requires at least: 5.3
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.9.2.4
+Stable tag: 5.9.2.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,12 @@ Yes. PRO adds 2FA authentication, geo-blocking (195 countries), DDoS protection,
 6. ⚙️ Security settings with multiple bot detection options
 
 == Changelog ==
+
+= 5.9.2.5 =
+* 🌍 **Fixed: a language switch did not take effect until a manual page reload.** `cybersec_translate()` kept the resolved locale in a `static $locale_cache`, so `cybersec_locale_reset()` — which only clears the `$GLOBALS['cybersec_locale_memo']` the resolver actually uses — had no effect on it. The AJAX save path re-renders the panel in the same request to build its JSON payload, so every string in that payload (including the confirmation toast) still came back in the old language, and the interface only changed after a manual refresh. The translator now re-reads the memoized-in-a-global locale on each call, which restores the per-string cost to a single `isset()` while making the reset actually work.
+* 🐞 **Fixed: the "Retry" label of a failed save was always English.** `cyberpulse-admin.js` asks for `t('retry', 'Retry')` in both the floating save bar and the native buttons, but the key was never declared in the localised `cybersecAdmin.i18n` object — so the fallback showed up inside an otherwise fully translated panel. The key is now localised, and a `Retry` entry (translated for all 13 locales) was added to the dictionaries.
+* 🧹 **Completed the uninstall cron cleanup list.** `uninstall.php` cleared most of the plugin's scheduled events but left `cybersec_htaccess_fast_sync` (scheduled on demand after a ban change) and `cyberpulse_pulse_sync_event` queued, so WP-Cron kept firing hooks into a plugin that no longer existed. Both are cleared now, and `cybersec_htaccess_fast_sync` matches the list already used by the deactivation hook.
+* 🌐 **All 12 non-English dictionaries synced with the English one.** 57 strings added over 5.9.2.3–5.9.2.4 (settings UX strip, protection profiles, scanner detection, banned usernames, administrator email unblock, JSON export & import, CSP Report-Only, AI `robots.txt` directives, allowlist card) were missing from most locales — 47–57 keys per file — and 5 short recommendation strings were missing even from `ru_RU`. Every locale now carries the full key set (verified by a key-parity check against `cyberpulse-en_US.php`).
 
 = 5.9.2.4 =
 * 🎛️ **Settings UX Strip, 1-Click Protection Profiles & Section Bar:** added a live protection progress bar (`N/M protections enabled`), prioritized clickable recommendations with score weights, 1-click protection profiles (**Soft / Moderate / Strict**), and a sticky section navigation bar at the top of the Settings tab. Applying a profile now updates the visible settings inputs and switches in place, refreshes the protection summary, and shows a confirmation toast without reloading the page.

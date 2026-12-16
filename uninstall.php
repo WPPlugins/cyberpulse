@@ -161,9 +161,13 @@ $cybersec_cron_hooks = array(
     'cybersec_geo_cron',
     'cybersec_log_dedupe_event',
     'cybersec_htaccess_sync_event',
+    // Scheduled on demand by cybersec_htaccess_mark_dirty() after a ban change;
+    // leaving it behind kept firing into a plugin that no longer exists.
+    'cybersec_htaccess_fast_sync',
     'cyberpulse_daily_scans',
     'cyberpulse_weekly_report_cron',
     'cyberpulse_heartbeat_event',
+    'cyberpulse_pulse_sync_event',
 );
 foreach ($cybersec_cron_hooks as $cybersec_hook) {
     wp_clear_scheduled_hook($cybersec_hook);

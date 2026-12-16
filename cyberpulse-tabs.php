@@ -99,6 +99,7 @@ function cybersec_enqueue_admin_assets($hook) {
             'save' => cybersec_translate('Save'),
             'discard' => cybersec_translate('Discard'),
             'saved' => cybersec_translate('Saved'),
+            'retry' => cybersec_translate('Retry'),
             'saveFailed' => cybersec_translate('Could not save'),
             'enterIP' => cybersec_translate('Enter IP or subnet'),
             'unblock' => cybersec_translate('Unblock'),

@@ -1349,4 +1349,6 @@ return array(
     'Unknown profile.' => 'Unknown profile.',
     'Headless browser automation detected on PoW challenge' => 'Headless browser automation detected on PoW challenge',
     'Automated browser detected. Verification failed.' => 'Automated browser detected. Verification failed.',
+    // --- Synced 5.9.2.4: save-bar retry label ---
+    'Retry' => 'Retry',
 );
